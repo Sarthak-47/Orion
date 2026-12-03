@@ -1,0 +1,46 @@
+# Virtual environment
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Project-local caches and downloads (rule: nothing leaves the project folder)
+.cache/
+.tmp/
+models/
+*.gguf
+*.onnx
+*.safetensors
+*.bin
+*.pt
+
+# ORION runtime data: memory, logs, tokens, audio
+data/
+logs/
+*.log
+*.wav
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+token*.json
+credentials*.json
+
+# Editors and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Claude Code local settings
+.claude/settings.local.json
