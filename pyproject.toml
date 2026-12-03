@@ -1,0 +1,24 @@
+[project]
+name = "orion"
+version = "0.1.0"
+description = "A private, local-first personal voice assistant (a passion project)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [".tmp", ".cache", "models", "data", "logs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "ARG"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["ARG"]
+# The persona is prose; its long lines are intentional.
+"orion/brain/persona.py" = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

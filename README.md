@@ -1,8 +1,62 @@
 # ORION
 
-A private, local-first personal voice assistant for Windows: talk to it, and it answers aloud, reads your mail, opens apps, reminds you, and more. Everything runs on your own PC, free.
+> **A passion project.** ORION is being built purely for fun and learning: a personal, Iron Man-style voice assistant made by one person in their spare time. It is not a product, has no company behind it, and comes with no guarantees.
 
-**Status:** planning complete, building Phase 1.
+ORION is a private, local-first voice assistant for Windows. You talk to it and it answers aloud. Over time it will read your mail, open apps, remind you of things and much more. Everything runs on your own PC, for free: no cloud AI, no subscriptions, and your voice never leaves the computer.
 
-- Design and roadmap: [PLAN.md](PLAN.md)
-- Project rules: [CLAUDE.md](CLAUDE.md)
+## Status
+
+**Phase 1a: talk and hear back (terminal).** Hold a key, speak in English or Hinglish, and ORION answers aloud.
+
+See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
+
+## How it works
+
+```
+Hold key → microphone → Whisper (speech-to-text, GPU)
+        → Qwen3 8B via Ollama (the brain, GPU)
+        → Kokoro (voice, CPU) → speakers
+```
+
+| Part | What | Runs on |
+|---|---|---|
+| Ears | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `large-v3-turbo` | GPU (falls back to CPU) |
+| Brain | [Qwen3 8B](https://ollama.com/library/qwen3) through [Ollama](https://ollama.com) | GPU |
+| Voice | [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (`bf_emma`; `hf_beta` for Hindi) | CPU |
+
+## Running it (Windows)
+
+Requirements: Windows 10/11, Python 3.11, [Ollama](https://ollama.com) installed, an NVIDIA GPU with 8 GB+ recommended.
+
+Everything ORION downloads (packages, models, caches) stays inside this folder.
+
+```powershell
+py -3.11 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m orion
+```
+
+The first run downloads the models (about 7 GB) into `models/`.
+
+| Command | What it does |
+|---|---|
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+O** quits. |
+| `python -m orion --text` | Type instead of speaking; replies are still spoken. |
+| `python -m orion --mute` | Type, and read replies on screen only. |
+| `python -m orion --voices` | Listen to the voices and pick ORION's English and Hindi voice. |
+
+Settings (voice, model, talk key) are in [config/orion.toml](config/orion.toml).
+
+## Development
+
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.venv\Scripts\python.exe -m ruff check .
+.venv\Scripts\python.exe -m pytest
+```
+
+CI runs lint, tests and a secret scan on every push.
+
+## License
+
+[MIT](LICENSE)

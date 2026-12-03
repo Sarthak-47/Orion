@@ -1,0 +1,87 @@
+"""Load ORION settings from config/orion.toml."""
+
+from __future__ import annotations
+
+import tomllib
+from dataclasses import dataclass, field, fields
+from pathlib import Path
+from typing import Any
+
+from orion.paths import CONFIG
+
+
+@dataclass
+class AssistantConfig:
+    name: str = "Orion"
+    user_title: str = "sir"
+
+
+@dataclass
+class BrainConfig:
+    model: str = "qwen3:8b"
+    host: str = "127.0.0.1"
+    port: int = 11435
+    ollama_exe: str = ""
+    context_tokens: int = 4096
+    keep_alive: int | str = "30m"
+    history_turns: int = 10
+
+    @property
+    def base_url(self) -> str:
+        return f"http://{self.host}:{self.port}"
+
+
+@dataclass
+class SttConfig:
+    model: str = "large-v3-turbo"
+    device: str = "cuda"
+    compute_type: str = "int8_float16"
+    cpu_model: str = "small"
+    cpu_compute_type: str = "int8"
+    languages: list[str] = field(default_factory=lambda: ["en", "hi"])
+
+
+@dataclass
+class TtsConfig:
+    voice_en: str = "bf_emma"
+    voice_hi: str = "hf_beta"
+    speed: float = 0.95
+
+
+@dataclass
+class InputConfig:
+    talk_key: str = "alt_r"
+
+
+@dataclass
+class Config:
+    assistant: AssistantConfig = field(default_factory=AssistantConfig)
+    brain: BrainConfig = field(default_factory=BrainConfig)
+    stt: SttConfig = field(default_factory=SttConfig)
+    tts: TtsConfig = field(default_factory=TtsConfig)
+    input: InputConfig = field(default_factory=InputConfig)
+
+
+def _fill(section_cls: type, values: dict[str, Any]) -> Any:
+    known = {f.name for f in fields(section_cls)}
+    unknown = set(values) - known
+    if unknown:
+        raise ValueError(f"Unknown setting(s) in [{section_cls.__name__}]: {sorted(unknown)}")
+    return section_cls(**values)
+
+
+def load_config(path: Path | None = None) -> Config:
+    """Read the TOML file; missing sections or keys fall back to defaults."""
+    path = path or CONFIG / "orion.toml"
+    raw: dict[str, Any] = {}
+    if path.exists():
+        with path.open("rb") as fh:
+            raw = tomllib.load(fh)
+    cfg = Config()
+    for f in fields(Config):
+        if f.name in raw:
+            setattr(cfg, f.name, _fill(type(getattr(cfg, f.name)), raw[f.name]))
+    unknown_sections = set(raw) - {f.name for f in fields(Config)}
+    if unknown_sections:
+        raise ValueError(f"Unknown section(s) in {path.name}: {sorted(unknown_sections)}")
+    return cfg

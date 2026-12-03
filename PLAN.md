@@ -29,7 +29,7 @@ Budget: **₹0**. Everything runs locally and free.
 | Speech-to-text | faster-whisper `large-v3-turbo` int8 on GPU (handles Hindi/Hinglish); later **fine-tuned on your own voice** (Indian English/Hinglish) for fewer mistakes; test Parakeet (CPU, English-only) as an alternative |
 | Fast path | **Meaning-based** matcher (small sentence-transformers embedding model) for common commands, so "volume up", "turn it up a bit" and "volume badha do" all hit the same command; skips the LLM and runs in <100 ms |
 | Brain | Local LLM via Ollama: Qwen3 8B (backups: Gemma 4 E4B, Ministral 3 8B). Optional free cloud (Groq/Gemini) for non-private questions only, off by default |
-| Text-to-speech | Kokoro on CPU, voice `bm_george` (or a custom blend) |
+| Text-to-speech | Kokoro on CPU, voices `bf_emma` (English) and `hf_beta` (Hindi), chosen with `python -m orion --voices` |
 | Screen reading | Windows UI Automation + built-in Windows OCR (no GPU); vision model only as an optional extra |
 | Tools | Python functions with a declared tier; MCP servers where useful |
 | Memory | Layered (see **Brain design**): SQLite + local embeddings, stored locally; consider mem0 (Apache-2.0, runs with Ollama) in Phase 5 |
@@ -51,7 +51,7 @@ Language: **Python 3.11** in a project-local virtual environment (`.venv/`, crea
 **Fallback rule:** a monitor watches free VRAM. When it runs low or a game / full-screen app is running, Whisper moves to the CPU (smaller model) and the brain can drop to a smaller model. **Laptop mode:** on battery, smaller models and slower animation.
 
 ### Language and locale
-- **Reply in the language you spoke:** English → English (`bm_george`), Hindi/Hinglish → Hinglish, with Kokoro's Hindi voices for Hindi sentences.
+- **Reply in the language you spoke:** English → English (`bf_emma`), Hindi/Hinglish → Hinglish, with the Hindi voice `hf_beta` for Hindi sentences.
 - Indian formats: IST, ₹, dates as 24-12-2026, lakh/crore.
 
 ### Brain interface
@@ -292,6 +292,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
 
 - **Gemma 4 E4B hearing audio directly** (as GLaDOS does): skip the separate speech-to-text step for lower delay and less VRAM. Keep it only if its tool calling is as reliable as Qwen3's.
 - **Parakeet vs Whisper** on your laptop: speed vs Hindi support.
+- **qwen3.5:9b as the brain** (already in your global Ollama): smarter, but 6.55 GB doesn't fit next to Whisper on the GPU, so speech recognition would move to the CPU. Compare quality vs speed with the evaluation suite; switch if it's worth it.
 
 ---
 

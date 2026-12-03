@@ -1,0 +1,40 @@
+# ORION settings. Edit and restart ORION to apply.
+
+[assistant]
+name = "Orion"
+# How ORION addresses you.
+user_title = "sir"
+
+[brain]
+model = "qwen3:8b"
+# ORION runs its own Ollama on this port, with models stored in ./models/ollama.
+host = "127.0.0.1"
+port = 11435
+# Path to ollama.exe; empty = find it on PATH or in the default install folder.
+ollama_exe = ""
+# 4096 fits next to Whisper in 8 GB of GPU memory; 8192 does not.
+context_tokens = 4096
+# How long the model stays loaded after the last request ("30m"), so it frees memory when idle.
+# -1 keeps it loaded forever (no cold starts, but holds ~5 GB the whole time).
+keep_alive = "30m"
+# Conversation turns kept in memory for context.
+history_turns = 10
+
+[stt]
+model = "large-v3-turbo"
+device = "cuda"
+compute_type = "int8_float16"
+# Used if the GPU is not available.
+cpu_model = "small"
+cpu_compute_type = "int8"
+# Languages ORION listens for. Hinglish is heard as English or Hindi.
+languages = ["en", "hi"]
+
+[tts]
+voice_en = "bf_emma"
+voice_hi = "hf_beta"
+speed = 0.95
+
+[input]
+# Hold this key to talk, release to send. Names follow pynput (ctrl_r, alt_r, f8, ...).
+talk_key = "alt_r"
