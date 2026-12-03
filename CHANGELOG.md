@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — Proper global shortcuts
+
+- Shortcuts are now real Windows hotkeys: the keys go only to ORION, so nothing is typed into the app you're in (on the English (India) layout, Ctrl+Alt+Q used to also type "æ"), and ORION warns if another program already owns a shortcut.
+- **Quiet mode → Ctrl+Alt+Z**, **kill switch → Ctrl+Alt+K** (both type no character on this layout). F1–F12 can now be used in shortcuts too.
+- PLAN.md has a map of free shortcuts for future functions.
+
 ## 0.2.0 — Phase 1b: safety core
 
 - **Gatekeeper:** every action goes through one door. Tier 0/1 run, Tier 2 needs your confirmation (denied by default until the confirmation card exists), Tier 3 is always refused. Unknown tools, unexpected arguments, switched-off abilities and calls over their rate limit are blocked. A value from untrusted content in a sensitive argument forces confirmation.

@@ -7,8 +7,8 @@ python -m orion --voices   listen to the voices and pick one
 
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
-    Ctrl+Alt+Q    Quiet mode on/off (ORION stops talking and ignores the talk key)
-    Ctrl+Alt+X    kill switch: stop everything and quit
+    Ctrl+Alt+Z    Quiet mode on/off (ORION stops talking and ignores the talk key)
+    Ctrl+Alt+K    kill switch: stop everything and quit
 (Shortcuts can be changed in config/orion.toml.)
 """
 
@@ -32,7 +32,7 @@ from orion.app import OrionApp  # noqa: E402
 from orion.brain.ollama import BrainError  # noqa: E402
 from orion.config import Config, load_config  # noqa: E402
 from orion.conversation import Timing  # noqa: E402
-from orion.hotkeys import KeyState, parse_hotkey  # noqa: E402
+from orion.hotkeys import GlobalHotkeys, parse_hotkey  # noqa: E402
 
 
 def _log_latency(mode: str, stt: float | None, timing: Timing) -> None:
@@ -124,21 +124,24 @@ def voice_loop(app: OrionApp, cfg: Config) -> None:
     held = threading.Event()
     interrupt = threading.Event()
     quit_now = threading.Event()
-    keys = KeyState()
+
+    def on_kill() -> None:
+        interrupt.set()
+        app.kill()
+        print("\n  [Kill switch: stopping everything]")
+        quit_now.set()
+
+    def on_quiet() -> None:
+        interrupt.set()
+        on = app.toggle_quiet()
+        print(f"\n  [Quiet mode {'ON: ORION is silent and not listening' if on else 'OFF: listening again'}]")
+
+    # Real Windows hotkeys: the keys go only to ORION, never typed into your app.
+    shortcuts = GlobalHotkeys({kill_key: on_kill, quiet_key: on_quiet})
+    for taken in shortcuts.start():
+        print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
 
     def on_press(key) -> None:
-        keys.press(key)
-        if keys.matches(kill_key, key):
-            interrupt.set()
-            app.kill()
-            print("\n  [Kill switch: stopping everything]")
-            quit_now.set()
-            return
-        if keys.matches(quiet_key, key):
-            interrupt.set()
-            on = app.toggle_quiet()
-            print(f"\n  [Quiet mode {'ON: ORION is silent and not listening' if on else 'OFF: listening again'}]")
-            return
         if key in talk_keys and not held.is_set():
             if app.quiet:
                 return
@@ -151,7 +154,6 @@ def voice_loop(app: OrionApp, cfg: Config) -> None:
             speaker.stop()
 
     def on_release(key) -> None:
-        keys.release(key)
         if key in talk_keys and held.is_set():
             held.clear()
             events.put(("stop", time.perf_counter()))
@@ -191,6 +193,7 @@ def voice_loop(app: OrionApp, cfg: Config) -> None:
                 _report_when_spoken(speaker, "voice", stt_s, result[1])
     finally:
         listener.stop()
+        shortcuts.stop()
 
 
 def main(argv: list[str] | None = None) -> int:

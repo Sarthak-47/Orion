@@ -152,7 +152,7 @@ Target latency: ~1.3–2 s from end of speech to start of reply (stream every st
 ## 3. Interaction and UX
 
 - **Hold-to-talk:** hold the hotkey, speak, release to send. **Tap-to-type:** a small text box for quiet places.
-- **Esc stops the current reply**; the global kill switch (`Ctrl+Alt+X` / "Orion, stop") stops everything.
+- **Esc stops the current reply**; the global kill switch (`Ctrl+Alt+K` / "Orion, stop"); Quiet mode on `Ctrl+Alt+Z` (see **Keyboard shortcuts** below) stops everything.
 - **Speak prose, show the rest.** Replies stream sentence by sentence to the voice; lists, code, links, tables and file paths are shown on screen, not read aloud.
 - **Shows its work.** The orb shows what Orion is doing (📧 checking mail, 🌐 searching, 🎵 media).
 - **Hidden from screen capture.** Orion's windows are excluded from screenshots and screen shares (Windows display affinity).
@@ -165,6 +165,31 @@ Target latency: ~1.3–2 s from end of speech to start of reply (stream every st
 - **Gmail re-login:** while the Google app is in Testing mode the Gmail login expires every 7 days; ORION notices and shows "click to re-login" (about 10 seconds, once a week).
 - **Text-only mode:** run ORION in a terminal without speaking, for testing and quiet places.
 - **"What ORION sees" debug panel:** shows the exact input the brain got for each request (prompt, memories pulled in, tools offered) and a **time-to-first-audio meter**, the delay you actually feel.
+
+### Keyboard shortcuts
+
+Registered as real Windows hotkeys: the keys go only to ORION (nothing is typed into your app) and Windows refuses a shortcut another program owns, so ORION warns instead of clashing. All configurable in `config/orion.toml`.
+
+Checked on this PC (English (India) layout, where Ctrl+Alt+letter acts like AltGr and types characters such as æ, ṣ, ₹):
+- **Free and type nothing:** Ctrl+Alt + **B, C, F, J, K, P, V, W, Z**, digits **0–9 except 4**, **F1–F12** (same keys with Ctrl+Alt+Shift).
+- **Avoid:** Ctrl+Alt+M (owned by another program), Ctrl+Alt+O (grabbed before any program sees it), letters that type characters, Ctrl+Shift+letter (heavily used by browsers and apps), Alt+Shift (switches keyboard layout).
+
+| Shortcut | Function | Phase |
+|---|---|---|
+| Hold **Right Alt** | Talk | ✅ 1a |
+| **Esc** | Stop the current reply | ✅ 1a |
+| **Ctrl+Alt+Z** | Quiet mode on/off ("zzz") | ✅ 1b |
+| **Ctrl+Alt+K** | Kill switch: stop everything and quit | ✅ 1b |
+| Ctrl+Alt+J | Open the type-to-ORION box | 1c / 3 |
+| Ctrl+Alt+W | "What's on my screen?" | 2 |
+| Ctrl+Alt+F12 | "What ORION sees" debug panel | 2 |
+| Ctrl+Alt+F11 | Self-check and repair | 2 |
+| Ctrl+Alt+V | Dictation into any app | 3 |
+| Ctrl+Alt+1…9 (not 4) | Routines (1 = study mode, 2 = focus, ...) | 3 |
+| Ctrl+Alt+C | Clear cards and drawings | 4 |
+| Ctrl+Alt+B | Morning briefing | 5 |
+
+Note: on this layout Right Alt is sent as Ctrl+Alt, so pressing one of these letters *while holding the talk key* also triggers its shortcut.
 
 ---
 

@@ -38,6 +38,9 @@ speed = 0.95
 [input]
 # Hold this key to talk, release to send. Names follow pynput (ctrl_r, alt_r, f8, ...).
 talk_key = "alt_r"
-# Shortcuts (left Ctrl/Alt + a letter). Ctrl+Alt+O is taken by something else on this PC.
-quiet_hotkey = "ctrl+alt+q"
-kill_hotkey = "ctrl+alt+x"
+# Global shortcuts: modifiers (ctrl, alt, shift) + a letter, digit or F1-F12.
+# Registered with Windows, so the keys go only to ORION and nothing is typed into your app.
+# Free on this PC (English India layout) and typing no character:
+#   Ctrl+Alt + B C F J K P V W Z, digits except 4, F1-F12. Taken: Ctrl+Alt+M (and O is grabbed).
+quiet_hotkey = "ctrl+alt+z"
+kill_hotkey = "ctrl+alt+k"
