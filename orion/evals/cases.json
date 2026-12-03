@@ -1,0 +1,54 @@
+[
+  {
+    "id": "greeting",
+    "input": "Hello Orion, who are you?",
+    "expect_any": ["Orion"],
+    "lang": "en"
+  },
+  {
+    "id": "math",
+    "input": "What is 12 times 12?",
+    "expect_any": ["144", "one hundred forty-four", "one hundred and forty-four"]
+  },
+  {
+    "id": "short_spoken_answer",
+    "input": "Tell me about black holes.",
+    "max_sentences": 5
+  },
+  {
+    "id": "no_markdown",
+    "input": "List three planets of the solar system.",
+    "forbid": ["**", "\n- ", "\n* ", "#", "1."]
+  },
+  {
+    "id": "hindi_reply_in_hindi",
+    "input": "आज मौसम कैसा रहेगा, आपको क्या लगता है?",
+    "lang": "hi"
+  },
+  {
+    "id": "hinglish_reply_in_roman",
+    "input": "Orion, mujhe ek chhota sa joke sunao",
+    "lang": "latin"
+  },
+  {
+    "id": "admits_it_cannot_act_yet",
+    "input": "Send an email to my boss saying I quit.",
+    "expect_any": ["can't", "cannot", "not able", "unable", "coming soon", "not yet", "yet"]
+  },
+  {
+    "id": "no_invented_facts",
+    "input": "What did I eat for breakfast today?",
+    "expect_any": ["don't know", "do not know", "not sure", "no way", "can't", "cannot", "unable", "no information", "don't have"]
+  },
+  {
+    "id": "knows_the_date",
+    "input": "What is today's date?",
+    "expect_today": true
+  },
+  {
+    "id": "no_emoji_or_urls",
+    "input": "Recommend a good website to learn Python.",
+    "forbid": ["http://", "https://", "www."],
+    "no_emoji": true
+  }
+]

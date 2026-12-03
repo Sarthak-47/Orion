@@ -5,7 +5,11 @@ python -m orion --text     type instead of speaking; replies are still spoken
 python -m orion --mute     type, and read replies on screen only (no audio)
 python -m orion --voices   listen to the voices and pick one
 
-In voice mode, Ctrl+Alt+O quits from anywhere (Ctrl+C is left free for copying).
+In voice mode (from anywhere, Ctrl+C is left free for copying):
+    Esc           stop the current reply
+    Ctrl+Alt+Q    Quiet mode on/off (ORION stops talking and ignores the talk key)
+    Ctrl+Alt+X    kill switch: stop everything and quit
+(Shortcuts can be changed in config/orion.toml.)
 """
 
 from __future__ import annotations
@@ -24,10 +28,11 @@ import time  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 from orion import __version__  # noqa: E402
-from orion.brain.ollama import BrainError, OllamaBrain  # noqa: E402
-from orion.brain.ollama_server import OllamaServer  # noqa: E402
+from orion.app import OrionApp  # noqa: E402
+from orion.brain.ollama import BrainError  # noqa: E402
 from orion.config import Config, load_config  # noqa: E402
-from orion.conversation import Conversation, Timing  # noqa: E402
+from orion.conversation import Timing  # noqa: E402
+from orion.hotkeys import KeyState, parse_hotkey  # noqa: E402
 
 
 def _log_latency(mode: str, stt: float | None, timing: Timing) -> None:
@@ -60,20 +65,9 @@ def _report_when_spoken(speaker, mode: str, stt: float | None, timing: Timing) -
     threading.Thread(target=run, daemon=True).start()
 
 
-def start_brain(cfg: Config) -> tuple[OllamaServer, OllamaBrain]:
-    print(f"Starting the brain ({cfg.brain.model}) ...")
-    server = OllamaServer(cfg.brain)
-    server.start()
-    if not server.has_model():
-        print(f"  {cfg.brain.model} is not downloaded yet; downloading into ./models/ollama")
-        server.pull_model()
-    brain = OllamaBrain(cfg.brain)
-    brain.warm_up()
-    return server, brain
-
-
-def text_loop(conv: Conversation, speaker) -> None:
+def text_loop(app: OrionApp) -> None:
     print("\nType to talk to ORION. Empty line or Ctrl+C to quit.\n")
+    speaker = app.speaker
     while True:
         try:
             line = input("You: ").strip()
@@ -81,9 +75,12 @@ def text_loop(conv: Conversation, speaker) -> None:
             break
         if not line:
             break
-        print(f"{conv.name}: ", end="", flush=True)
-        _, timing = conv.ask(line)
+        print(f"{app.conv.name}: ", end="", flush=True)
+        result = app.ask(line)
         print()
+        if result is None:
+            continue
+        _, timing = result
         if speaker is not None:
             # Let ORION finish speaking before the next question (Ctrl+C interrupts).
             speaker.wait()
@@ -111,32 +108,40 @@ def _parse_keys(name: str) -> set:
     return keys
 
 
-def voice_loop(conv: Conversation, speaker, cfg: Config) -> None:
+def voice_loop(app: OrionApp, cfg: Config) -> None:
     from pynput import keyboard
 
     from orion.audio.stt import Recorder, Transcriber
 
+    speaker = app.speaker
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)
     recorder = Recorder()
     talk_keys = _parse_keys(cfg.input.talk_key)
+    kill_key = parse_hotkey(cfg.input.kill_hotkey)
+    quiet_key = parse_hotkey(cfg.input.quiet_hotkey)
     events: queue.Queue[tuple[str, float]] = queue.Queue()
     held = threading.Event()
     interrupt = threading.Event()
     quit_now = threading.Event()
-    pressed: set = set()
-    ctrl_keys = {keyboard.Key.ctrl_l, keyboard.Key.ctrl}
-    alt_keys = {keyboard.Key.alt_l, keyboard.Key.alt}  # left Alt only, so the talk key can't trigger it
+    keys = KeyState()
 
     def on_press(key) -> None:
-        pressed.add(key)
-        # Kill switch: Ctrl+Alt+O quits from anywhere (Ctrl+C stays free for copying).
-        if getattr(key, "vk", None) == 0x4F and pressed & ctrl_keys and pressed & alt_keys:
+        keys.press(key)
+        if keys.matches(kill_key, key):
             interrupt.set()
-            speaker.stop()
+            app.kill()
+            print("\n  [Kill switch: stopping everything]")
             quit_now.set()
             return
+        if keys.matches(quiet_key, key):
+            interrupt.set()
+            on = app.toggle_quiet()
+            print(f"\n  [Quiet mode {'ON: ORION is silent and not listening' if on else 'OFF: listening again'}]")
+            return
         if key in talk_keys and not held.is_set():
+            if app.quiet:
+                return
             held.set()
             interrupt.set()
             speaker.stop()  # you started talking: ORION stops and never hears itself
@@ -146,22 +151,23 @@ def voice_loop(conv: Conversation, speaker, cfg: Config) -> None:
             speaker.stop()
 
     def on_release(key) -> None:
-        pressed.discard(key)
+        keys.release(key)
         if key in talk_keys and held.is_set():
             held.clear()
             events.put(("stop", time.perf_counter()))
 
     listener = keyboard.Listener(on_press=on_press, on_release=on_release)
     listener.start()
+    app.start_background()
     key_label = _KEY_LABELS.get(cfg.input.talk_key, cfg.input.talk_key)
     print(
-        f"\nReady ({transcriber.device} speech recognition). Hold {key_label} and speak; "
-        "release to send. Esc stops a reply. Ctrl+Alt+O quits.\n"
+        f"\nReady ({transcriber.device} speech recognition). Hold {key_label} and speak; release to send.\n"
+        f"Esc stops a reply. {quiet_key.label}: Quiet mode. {kill_key.label}: stop and quit.\n"
     )
     try:
         while not quit_now.is_set():
             try:
-                # A timeout keeps Ctrl+C working on Windows (a bare get() blocks it).
+                # A timeout keeps the loop responsive to the kill switch and Ctrl+C.
                 kind, at = events.get(timeout=0.5)
             except queue.Empty:
                 continue
@@ -178,12 +184,11 @@ def voice_loop(conv: Conversation, speaker, cfg: Config) -> None:
                 print("  [didn't catch that]       ")
                 continue
             print(f"You ({heard.language}): {heard.text}")
-            print(f"{conv.name}: ", end="", flush=True)
-            _, timing = conv.ask(
-                heard.text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set()
-            )
+            print(f"{app.conv.name}: ", end="", flush=True)
+            result = app.ask(heard.text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set())
             print()
-            _report_when_spoken(speaker, "voice", stt_s, timing)
+            if result is not None:
+                _report_when_spoken(speaker, "voice", stt_s, result[1])
     finally:
         listener.stop()
 
@@ -207,38 +212,32 @@ def main(argv: list[str] | None = None) -> int:
         except (KeyboardInterrupt, EOFError):
             print("\nNo change.")
         return 0
-    server: OllamaServer | None = None
+
+    app: OrionApp | None = None
     speaker = None
     try:
-        server, brain = start_brain(cfg)
         if not args.mute:
             from orion.audio.tts import Speaker
 
             print("Loading voice ...")
             speaker = Speaker(cfg.tts)
             speaker.warm_up()
-        conv = Conversation(
-            brain=brain,
-            voice=speaker,
-            name=cfg.assistant.name,
-            user_title=cfg.assistant.user_title,
-            history_turns=cfg.brain.history_turns,
-            on_text=lambda chunk: print(chunk, end="", flush=True),
-        )
+        app = OrionApp(cfg, speaker=speaker)
         if args.text or args.mute:
-            text_loop(conv, speaker)
+            app.start_background()
+            text_loop(app)
         else:
-            voice_loop(conv, speaker, cfg)
+            voice_loop(app, cfg)
     except KeyboardInterrupt:
         pass
     except (BrainError, RuntimeError, TimeoutError, FileNotFoundError) as exc:
         print(f"\nProblem: {exc}")
         return 1
     finally:
-        if speaker is not None:
+        if app is not None:
+            app.shutdown()
+        elif speaker is not None:
             speaker.close()
-        if server is not None:
-            server.stop()
         print("\nORION stopped.")
     return 0
 

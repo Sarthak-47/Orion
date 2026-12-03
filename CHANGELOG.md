@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 — Phase 1b: safety core
+
+- **Gatekeeper:** every action goes through one door. Tier 0/1 run, Tier 2 needs your confirmation (denied by default until the confirmation card exists), Tier 3 is always refused. Unknown tools, unexpected arguments, switched-off abilities and calls over their rate limit are blocked. A value from untrusted content in a sensitive argument forces confirmation.
+- **Audit log** (`logs/audit/`, one file per day): every check, confirmation and result. Private text is stored only as its length, long numbers (phones, cards, OTPs) are masked, files older than 90 days are deleted.
+- **Kill switch** (Ctrl+Alt+X; Ctrl+Alt+O turned out to be grabbed by another program on this PC) now also blocks every action before quitting. Both shortcuts can be changed in `config/orion.toml`, and keys are tracked by key code so layouts that turn Ctrl+Alt+letter into other characters work. **Quiet mode** (Ctrl+Alt+Q): ORION goes silent and ignores the talk key until toggled again.
+- **Watchdog:** if the brain (Ollama) dies, ORION says "My brain is restarting, one moment", restarts it and carries on.
+- **Evaluation suite** (`python -m orion.evals`): 10 test requests checking brevity, no markdown, language matching, honesty, date and speed. Results saved to `logs/evals/`.
+
 ## 0.1.0 — Phase 1a: talk and hear back
 
 - Hold-to-talk voice loop in the terminal: Whisper (GPU) → Qwen3 8B via a project-local Ollama → Kokoro voice.

@@ -51,6 +51,8 @@ class TtsConfig:
 @dataclass
 class InputConfig:
     talk_key: str = "alt_r"
+    quiet_hotkey: str = "ctrl+alt+q"
+    kill_hotkey: str = "ctrl+alt+x"
 
 
 @dataclass

@@ -6,7 +6,9 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 
 ## Status
 
-**Phase 1a: talk and hear back (terminal).** Hold a key, speak in English or Hinglish, and ORION answers aloud.
+- ✅ **Phase 1a: talk and hear back.** Hold a key, speak in English, Hindi or Hinglish, and ORION answers aloud.
+- ✅ **Phase 1b: safety core.** Every action goes through a gatekeeper (safe / ask / block), everything is logged privately, a watchdog restarts the brain if it crashes, and an evaluation suite checks ORION's answers.
+- Next: **Phase 1c**, the ORION orb.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -40,7 +42,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+O** quits. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Q** Quiet mode on/off. **Ctrl+Alt+X** kill switch (stop everything and quit). |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's English and Hindi voice. |
@@ -53,9 +55,12 @@ Settings (voice, model, talk key) are in [config/orion.toml](config/orion.toml).
 .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .venv\Scripts\python.exe -m ruff check .
 .venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m orion.evals   # test ORION's real answers (needs the model)
 ```
 
-CI runs lint, tests and a secret scan on every push.
+CI runs lint, tests and a secret scan on every push. The evaluation suite needs the local model, so it runs on your PC.
+
+What ORION did is logged in `logs/audit/` (private text is never stored, only its length).
 
 ## License
 

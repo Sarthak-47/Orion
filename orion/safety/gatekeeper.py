@@ -1,0 +1,175 @@
+"""The gatekeeper: the single door every action goes through.
+
+    Tier 0 (READ)     -> SAFE: runs right away
+    Tier 1 (LOCAL)    -> SAFE: runs right away, logged
+    Tier 2 (OUTWARD)  -> ASK: runs only if the user confirms (click or PIN, never voice alone)
+    Tier 3 (NEVER)    -> BLOCK: always refused
+
+Also blocked: unknown tools, unexpected arguments, abilities that are switched
+off, calls over their rate limit, and everything while the kill switch is on.
+A value that came from untrusted content landing in a sensitive argument
+forces ASK, whatever the tier.
+"""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Any, Protocol
+
+from orion.safety.audit import AuditLog, redact_args
+from orion.safety.limits import RateLimiter
+from orion.safety.tiers import Level, Tier, Verdict
+from orion.safety.tools import Tool, ToolRegistry
+
+
+@dataclass(frozen=True)
+class ActionRequest:
+    tool: str
+    args: dict[str, Any] = field(default_factory=dict)
+    # Names of arguments whose values came from untrusted content (emails, web pages, files).
+    untrusted_args: frozenset[str] = frozenset()
+    # What the user asked for, for the audit log ("why").
+    reason: str = ""
+
+
+class Status(StrEnum):
+    DONE = "done"
+    DRY_RUN = "dry_run"
+    BLOCKED = "blocked"
+    DENIED = "denied"  # needed confirmation and did not get it
+    ERROR = "error"
+
+
+@dataclass(frozen=True)
+class ActionResult:
+    status: Status
+    output: Any = None
+    reason: str = ""
+
+    @property
+    def ok(self) -> bool:
+        return self.status in (Status.DONE, Status.DRY_RUN)
+
+
+class Confirmer(Protocol):
+    def __call__(self, request: ActionRequest, tool: Tool, reason: str) -> bool: ...
+
+
+def deny_all(request: ActionRequest, tool: Tool, reason: str) -> bool:  # noqa: ARG001
+    """Default until the confirmation card exists (Phase 6): nothing risky ever runs."""
+    return False
+
+
+class Gatekeeper:
+    def __init__(
+        self,
+        registry: ToolRegistry,
+        audit: AuditLog,
+        *,
+        confirmer: Confirmer = deny_all,
+        limiter: RateLimiter | None = None,
+        enabled_abilities: set[str] | None = None,
+    ) -> None:
+        self.registry = registry
+        self.audit = audit
+        self.confirmer = confirmer
+        self.limiter = limiter or RateLimiter()
+        self.enabled_abilities = set(enabled_abilities or ())
+        self._halted = threading.Event()
+
+    # -- kill switch -------------------------------------------------------
+
+    def halt(self) -> None:
+        """Kill switch: refuse every action until resume()."""
+        self._halted.set()
+        self.audit.record("kill_switch", on=True)
+
+    def resume(self) -> None:
+        self._halted.clear()
+        self.audit.record("kill_switch", on=False)
+
+    @property
+    def halted(self) -> bool:
+        return self._halted.is_set()
+
+    # -- decisions ---------------------------------------------------------
+
+    def check(self, request: ActionRequest) -> Verdict:
+        """Decide SAFE / ASK / BLOCK without running anything."""
+        if self.halted:
+            return Verdict.block("ORION is stopped (kill switch).")
+        tool = self.registry.get(request.tool)
+        if tool is None:
+            return Verdict.block(f"Unknown tool {request.tool!r}.")
+        if tool.tier >= Tier.NEVER:
+            return Verdict.block(f"{tool.name} is something ORION never does; please do it yourself.")
+        if tool.needs_enabling and tool.name not in self.enabled_abilities:
+            return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
+        unexpected = set(request.args) - set(tool.params)
+        if unexpected:
+            return Verdict.block(f"Unexpected argument(s) for {tool.name}: {sorted(unexpected)}.")
+        if tool.rate_limit and not self.limiter.allow(tool.name, *tool.rate_limit):
+            limit, window = tool.rate_limit
+            return Verdict.block(f"{tool.name} is limited to {limit} times per {_window(window)}.")
+        if tool.tier == Tier.OUTWARD:
+            return Verdict.ask(f"{tool.name} acts outside this computer or can't be undone.")
+        tainted = request.untrusted_args & tool.sensitive_args
+        if tainted:
+            names = ", ".join(sorted(tainted))
+            return Verdict.ask(f"The {names} came from an email or web page, not from you.")
+        return Verdict.safe()
+
+    def run(self, request: ActionRequest) -> ActionResult:
+        """Check, confirm if needed, run, and log every step."""
+        tool = self.registry.get(request.tool)
+        verdict = self.check(request)
+        logged_args = redact_args(request.args, tool.private_args if tool else ())
+        self.audit.record(
+            "check",
+            tool=request.tool,
+            args=logged_args,
+            verdict=verdict.level.value,
+            reason=verdict.reason,
+            why=request.reason,
+        )
+        if verdict.level == Level.BLOCK or tool is None:
+            return ActionResult(Status.BLOCKED, reason=verdict.reason)
+
+        if verdict.level == Level.ASK:
+            confirmed = bool(self.confirmer(request, tool, verdict.reason))
+            self.audit.record("confirm", tool=tool.name, confirmed=confirmed)
+            if not confirmed:
+                return ActionResult(Status.DENIED, reason=verdict.reason or "Not confirmed.")
+            if self.halted:  # kill switch pressed while the user was deciding
+                return ActionResult(Status.BLOCKED, reason="ORION is stopped (kill switch).")
+
+        if tool.dry_run:
+            text = f"Would run {tool.describe(request.args)} (pretend mode)."
+            self.audit.record("dry_run", tool=tool.name, args=logged_args)
+            return ActionResult(Status.DRY_RUN, output=text)
+
+        if tool.rate_limit:
+            self.limiter.record(tool.name)
+        try:
+            output = tool.func(**request.args)
+        except Exception as exc:
+            self.audit.record("error", tool=tool.name, error=f"{type(exc).__name__}: {exc}")
+            return ActionResult(Status.ERROR, reason=f"{tool.name} failed: {exc}")
+        self.audit.record("done", tool=tool.name)
+        return ActionResult(Status.DONE, output=output)
+
+
+def _window(seconds: float) -> str:
+    if seconds % 3600 == 0:
+        hours = int(seconds // 3600)
+        return "hour" if hours == 1 else f"{hours} hours"
+    if seconds % 60 == 0:
+        minutes = int(seconds // 60)
+        return "minute" if minutes == 1 else f"{minutes} minutes"
+    return f"{seconds:g} seconds"
+
+
+ConfirmFn = Callable[[ActionRequest, Tool, str], bool]

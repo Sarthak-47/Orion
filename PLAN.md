@@ -152,7 +152,7 @@ Target latency: ~1.3–2 s from end of speech to start of reply (stream every st
 ## 3. Interaction and UX
 
 - **Hold-to-talk:** hold the hotkey, speak, release to send. **Tap-to-type:** a small text box for quiet places.
-- **Esc stops the current reply**; the global kill switch (`Ctrl+Alt+O` / "Orion, stop") stops everything.
+- **Esc stops the current reply**; the global kill switch (`Ctrl+Alt+X` / "Orion, stop") stops everything.
 - **Speak prose, show the rest.** Replies stream sentence by sentence to the voice; lists, code, links, tables and file paths are shown on screen, not read aloud.
 - **Shows its work.** The orb shows what Orion is doing (📧 checking mail, 🌐 searching, 🎵 media).
 - **Hidden from screen capture.** Orion's windows are excluded from screenshots and screen shares (Windows display affinity).
@@ -260,9 +260,9 @@ All of these run as background cores; the autonomy core decides when they're wor
 
 Rule: **each phase must work end to end before the next one starts.** Every phase has a "done when" test.
 
-- [ ] **Phase 1a — Talk and hear back (terminal only).** Repo setup (git, `.gitignore`, gitleaks, pinned deps), hold-to-talk + text-only mode, voice loop on RealtimeSTT/RealtimeTTS with Smart Turn, mic muted while ORION speaks, models kept loaded, brain behind one swappable interface, persona prompt, reply in the language you spoke, time-to-first-audio measured.
+- [x] **Phase 1a — Talk and hear back (terminal only).** Repo setup (git, `.gitignore`, gitleaks, pinned deps), hold-to-talk + text-only mode, voice loop on RealtimeSTT/RealtimeTTS with Smart Turn, mic muted while ORION speaks, models kept loaded, brain behind one swappable interface, persona prompt, reply in the language you spoke, time-to-first-audio measured.
   *Done when:* you hold the key, ask a question in English or Hinglish, and ORION answers aloud in about 2 s, without hearing itself.
-- [ ] **Phase 1b — Safety core.** Gatekeeper (`SAFE`/`ASK`/`BLOCK`) with unit tests, audit log with redaction and 90-day rotation, Esc + kill switch + Quiet mode, watchdog that restarts crashed parts, first version of the **evaluation suite**.
+- [x] **Phase 1b — Safety core.** Gatekeeper (`SAFE`/`ASK`/`BLOCK`) with unit tests, audit log with redaction and 90-day rotation, Esc + kill switch + Quiet mode, watchdog that restarts crashed parts, first version of the **evaluation suite**.
   *Done when:* all gatekeeper tests pass, a fake Tier 2 tool is blocked without confirmation, and killing Ollama makes ORION say so and recover.
 - [ ] **Phase 1c — The orb.** First ORION orb (idle / listening / thinking / speaking, reacting to the voice), tap-to-type box.
   *Done when:* the orb visibly changes state through a full conversation and costs almost no GPU.
