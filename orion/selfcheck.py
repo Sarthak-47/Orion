@@ -162,6 +162,7 @@ def check_models(cfg: Config) -> list[Check]:
             repair=lambda: _download_cpu_whisper(cfg),
         )
     )
+    out.append(_check_voice_id(cfg))
     missing = _files_ok(EMBED_DIR, EMBED_FILES)
     out.append(
         Check("Meaning model (fast path)", Status.OK, "Present.")
@@ -175,6 +176,24 @@ def check_models(cfg: Config) -> list[Check]:
         )
     )
     return out
+
+
+def _check_voice_id(cfg: Config) -> Check:
+    from orion.audio.voiceid import VOICEID_DIR, VOICEPRINT
+
+    name = "Voice ID"
+    if not cfg.voice.enabled:
+        return Check(name, Status.WARN, "Switched off: every voice can make ORION act.", "Set [voice] enabled = true.")
+    if not (VOICEID_DIR / "embedding_model.ckpt").exists():
+        return Check(name, Status.WARN, "The voice model isn't downloaded yet.", "Run: python -m orion --enroll")
+    if not VOICEPRINT.exists():
+        return Check(
+            name,
+            Status.WARN,
+            "Not set up: every voice is treated as yours, so anyone can make ORION act.",
+            "Teach ORION your voice (30 seconds): python -m orion --enroll",
+        )
+    return Check(name, Status.OK, "Your voice is enrolled: only you can make ORION act or go online.")
 
 
 def _download_cpu_whisper(cfg: Config) -> None:

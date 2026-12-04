@@ -243,3 +243,31 @@ def test_markdown_asterisks_are_never_shown_or_spoken():
     voice = FakeVoice()
     reply, _ = Conversation(brain=FakeBrain(["*Rage 2* is ", "a **great** game."]), voice=voice).ask("Rage 2?")
     assert reply == "Rage 2 is a great game." and "*" not in "".join(voice.said)
+
+
+def test_a_claimed_action_that_never_ran_is_never_spoken():
+    from orion.conversation import CLAIM_NUDGE
+
+    brain = FakeBrain([["Sure. I've typed it in Notepad, sir."], ["I can't type into apps yet, sir."]])
+    voice = FakeVoice()
+    reply, _ = Conversation(brain=brain, voice=voice, tools=FakeTools()).ask("type hello in notepad")
+    assert "typed" not in reply and all("typed" not in s for s in voice.said)
+    assert reply == "Sure. I can't type into apps yet, sir."
+    assert brain.seen[1][-1]["content"] == CLAIM_NUDGE
+
+
+def test_still_claiming_after_the_nudge_gives_an_honest_fallback():
+    from orion.conversation import CANT_DO
+
+    brain = FakeBrain([["I've started playing it on Spotify."], ["It's now playing, I've started it."]])
+    voice = FakeVoice()
+    reply, _ = Conversation(brain=brain, voice=voice, tools=FakeTools()).ask("play hum nawa mere")
+    assert reply == CANT_DO and voice.said == [CANT_DO]
+
+
+def test_a_real_action_can_be_reported():
+    from orion.brain.base import ToolCall
+
+    brain = FakeBrain([[ToolCall("pc_status", {})], ["I've opened it for you, sir."]])
+    reply, _ = Conversation(brain=brain, tools=FakeTools()).ask("open it")
+    assert reply == "I've opened it for you, sir."

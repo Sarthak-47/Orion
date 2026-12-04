@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.0 — Phase 3a: your voice, apps, media, reminders
+
+- **Voice ID (speaker verification, SpeechBrain ECAPA on the CPU):** `python -m orion --enroll` (about 30 seconds) saves your voiceprint to `data/voiceprint.npy` (never committed). After that, other voices can still chat and ask questions, but only yours can make ORION act (Tier 1) or let it go online. Typed requests always count as yours. Checked in parallel with speech recognition, so it adds no delay. `--forget-voice` deletes the voiceprint.
+- **Apps:** "open Spotify", "close Chrome", "switch to VS Code". Only apps from your Start menu, by name; admin and system tools (Registry Editor, Command Prompt, PowerShell, ...) are refused; closing is the same as clicking X (the app can still ask to save). "My Chrome tab" / "the Chrome browser" find Chrome.
+- **Media keys:** "pause", "resume", "next song", "previous track" (whatever is playing).
+- **Timers and reminders:** "set a timer for 10 minutes", "remind me to call mom at 6 pm". Saved in `data/reminders.json`, spoken when due, and ones missed while ORION was off are mentioned at start.
+- **Instant exact-shape commands** for apps, media and timers (no brain needed), still through the gatekeeper and voice check.
+- **No more claimed actions that didn't happen.** Your test caught ORION saying "I've typed it in Notepad" and "it's playing on Spotify" when nothing ran. Every sentence is now checked before it is spoken: a claimed action with no tool behind it is dropped, the brain is told to act for real or say it can't, and if it still won't, ORION says "Sorry, sir, I can't do that yet."
+- Only fact questions (weather, battery, screen...) hold their answer until a tool has run; requests like "send an email ... I quit" no longer get a wrong "couldn't check".
+- Whisper gets common app names as hints (it heard "open Chrome" as "open crow").
+- New dependencies (venv only): speechbrain 1.1.2, CPU-only torch 2.15.0 and torchaudio 2.11.1 (~550 MB, no CUDA build).
+
 ## 0.6.1 — Internet switch; fixed name, title and orb; your test fixes
 
 - **Internet switch (off to begin with).** While it is off, any task that needs the internet (today: weather) makes ORION ask "That needs the internet, sir. Shall I go online for it?". Your "yes" covers that one request only; "no" keeps it offline. Say or type "turn on the internet" / "go online" or "turn off the internet" / "go offline" to flip it, and "is the internet on?" to ask. The choice is saved (data/settings.toml) and stays until you change it.

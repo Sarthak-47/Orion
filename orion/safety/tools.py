@@ -88,6 +88,8 @@ def _short(value: Any, limit: int = 60) -> str:
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
+        # Objects behind the tools that the app also needs (e.g. the reminder clock), by name.
+        self.services: dict[str, Any] = {}
 
     def register(self, tool: Tool) -> Tool:
         if tool.name in self._tools:

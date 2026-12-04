@@ -1,4 +1,4 @@
-"""ORION's tools, registered with their risk tier: Tier 0 (read-only) and Tier 1 volume control."""
+"""ORION's tools, registered with their risk tier: Tier 0 (read-only) and Tier 1 (local, reversible)."""
 
 from __future__ import annotations
 
@@ -7,9 +7,12 @@ from pathlib import Path
 from orion.config import ToolsConfig
 from orion.paths import CONFIG, DATA, LOGS, MODELS, ROOT
 from orion.safety import Tier, ToolRegistry
+from orion.tools.apps import AppControl
 from orion.tools.calc import calculate
 from orion.tools.files import FileReader, default_folders
+from orion.tools.media import next_track, play_pause, previous_track
 from orion.tools.pc import pc_status, running_apps
+from orion.tools.reminders import Reminders
 from orion.tools.screen import read_screen
 from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_status, volume_up
 from orion.tools.weather import WeatherService
@@ -19,8 +22,11 @@ def build_registry(
     cfg: ToolsConfig,
     registry: ToolRegistry | None = None,
     protected: list[Path] | None = None,
+    reminders: Reminders | None = None,
+    apps: AppControl | None = None,
 ) -> ToolRegistry:
-    """All tools. `protected`: folders never read (default: ORION's own project, data, logs, models, config)."""
+    """All tools. `protected`: folders never read (default: ORION's own project, data, logs, models, config).
+    `reminders` / `apps`: pass your own (tests); by default they are created here."""
     registry = registry or ToolRegistry()
     registry.tool(Tier.READ, activity="checking your PC")(pc_status)
     registry.tool(Tier.READ, activity="looking at open apps")(running_apps)
@@ -74,4 +80,42 @@ def build_registry(
         untrusted_output=True,
         param_docs=path_doc,
     )(reader.list_folder)
+    # Apps (Tier 1): only Start-menu apps by name, admin tools refused, closing = clicking X.
+    apps = apps or AppControl()
+    app_doc = {"name": "The app's name as in the Start menu, e.g. 'Spotify', 'Notepad', 'VS Code'."}
+    registry.tool(Tier.LOCAL, name="open_app", activity="opening an app", param_docs=app_doc)(apps.open_app)
+    registry.tool(Tier.LOCAL, name="close_app", activity="closing an app", param_docs=app_doc)(apps.close_app)
+    registry.tool(Tier.LOCAL, name="switch_to_app", activity="switching apps", param_docs=app_doc)(apps.switch_to_app)
+    registry.services["apps"] = apps
+
+    # Media keys (Tier 1).
+    for fn in (play_pause, next_track, previous_track):
+        registry.tool(Tier.LOCAL, activity="controlling the music")(fn)
+
+    # Reminders and timers (Tier 1: local, and they can be cancelled).
+    reminders = reminders or Reminders()
+    registry.tool(
+        Tier.LOCAL,
+        name="set_timer",
+        activity="setting a timer",
+        param_docs={"minutes": "How long, in minutes (e.g. 10, or 0.5 for 30 seconds).", "label": "What it's for."},
+    )(reminders.set_timer)
+    registry.tool(
+        Tier.LOCAL,
+        name="set_reminder",
+        activity="setting a reminder",
+        param_docs={
+            "what": "What to remind the user of, in their words.",
+            "at_time": "A clock time like '18:30' or '6 pm' (today, or tomorrow if passed). Empty if using minutes.",
+            "minutes_from_now": "Or: how many minutes from now. 0 if using at_time.",
+        },
+    )(reminders.set_reminder)
+    registry.tool(Tier.READ, name="list_reminders", activity="checking reminders")(reminders.list_reminders)
+    registry.tool(
+        Tier.LOCAL,
+        name="cancel_reminder",
+        activity="cancelling a reminder",
+        param_docs={"which": "Its number, words from it, or 'all'."},
+    )(reminders.cancel_reminder)
+    registry.services["reminders"] = reminders
     return registry

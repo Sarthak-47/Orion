@@ -15,7 +15,9 @@ import numpy as np
 # Groups of tools that belong together: offering one offers the group.
 GROUPS: dict[str, list[str]] = {
     "pc": ["pc_status"],
-    "apps": ["running_apps"],
+    "apps": ["running_apps", "open_app", "close_app", "switch_to_app"],
+    "media": ["play_pause", "next_track", "previous_track"],
+    "reminders": ["set_reminder", "set_timer", "list_reminders", "cancel_reminder"],
     "maths": ["calculate"],
     "weather": ["weather"],
     "files": ["read_file", "list_folder"],
@@ -33,7 +35,30 @@ EXAMPLES: dict[str, list[str]] = {
         "is my CPU busy",
         "why is my PC slow",
     ],
-    "apps": ["which apps are open", "what programs are running", "what do I have open"],
+    "apps": [
+        "which apps are open",
+        "what programs are running",
+        "what do I have open",
+        "open spotify for me",
+        "close chrome",
+        "switch to my code editor",
+        "launch the calculator",
+    ],
+    "media": [
+        "pause the music",
+        "play the next song",
+        "skip this track",
+        "go back to the previous song",
+        "resume the video",
+    ],
+    "reminders": [
+        "remind me to call mom at 6 pm",
+        "set a timer for 10 minutes",
+        "what reminders do I have",
+        "cancel my reminder",
+        "wake me up in 20 minutes",
+        "remind me in an hour to drink water",
+    ],
     "maths": [
         "what is 18 percent of 2450",
         "calculate 345 times 12",
@@ -69,6 +94,9 @@ EXAMPLES: dict[str, list[str]] = {
         "set the volume to 30",
         "mute the sound",
         "it's too loud",
+        "turn the music down a little",
+        "make the music louder",
+        "the video is too quiet",
     ],
 }
 

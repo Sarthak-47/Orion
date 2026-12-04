@@ -6,6 +6,7 @@ python -m orion --mute     type, and read replies on screen only (no audio)
 python -m orion --voices   listen to the voices and pick one
 python -m orion --no-orb   voice mode without the orb window
 python -m orion --check    self-check: is everything working? (offers to fix it)
+python -m orion --enroll   teach ORION your voice (only your voice can then make it act)
 
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
@@ -191,6 +192,23 @@ def voice_loop(
     monitor = ResourceMonitor(on_power, battery_saver=cfg.power.battery_saver)
     monitor.check_once()
     monitor.start()
+
+    # Voice ID loads in the background (a few seconds); until then every voice counts as yours.
+    voice_id: dict = {}
+
+    def load_voice_id() -> None:
+        from orion.audio.voiceid import VoiceId, load_voiceprint
+
+        if load_voiceprint() is None:
+            print("\n  [Voice ID is not set up: every voice is treated as yours. Run: python -m orion --enroll]")
+            return
+        try:
+            voice_id["model"] = VoiceId(threshold=cfg.voice.threshold)
+        except Exception as exc:
+            print(f"\n  [Voice ID unavailable ({exc}); every voice is treated as yours]")
+
+    if cfg.voice.enabled:
+        threading.Thread(target=load_voice_id, daemon=True, name="voice-id").start()
     talk_keys = _parse_keys(cfg.input.talk_key)
     kill_key = parse_hotkey(cfg.input.kill_hotkey)
     quiet_key = parse_hotkey(cfg.input.quiet_hotkey)
@@ -241,10 +259,16 @@ def voice_loop(
             held.clear()
             events.put(("stop", time.perf_counter()))
 
-    def reply(text: str, at: float, speak: bool = True) -> None:
+    def reply(text: str, at: float, speak: bool = True, verified: bool = True) -> None:
         show.set(Look.THINKING)
         print(f"{NAME}: ", end="", flush=True)
-        result = app.ask(text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set(), speak=speak)
+        result = app.ask(
+            text,
+            turn_ended_at=at,
+            cancelled=lambda: interrupt.is_set() or quit_now.is_set(),
+            speak=speak,
+            verified=verified,
+        )
         print()
         show.set(Look.IDLE)
         if result is None:
@@ -289,16 +313,32 @@ def voice_loop(
             audio = recorder.stop()
             show.set(Look.THINKING)
             interrupt.clear()
+            # Whose voice is it? Checked on the CPU while Whisper transcribes, so it adds no delay.
+            voice_check: dict = {}
+            checker = None
+            if voice_id.get("model") is not None:
+                checker = threading.Thread(
+                    target=lambda out=voice_check, clip=audio: out.update(v=voice_id["model"].verify(clip)),
+                    daemon=True,
+                )
+                checker.start()
             t0 = time.perf_counter()
             heard = transcriber.transcribe(audio)
             stt_s = time.perf_counter() - t0
+            if checker is not None:
+                checker.join(timeout=3)
             if not heard.text:
                 show.set(Look.IDLE)
                 show.note("didn't catch that")
                 print("  [didn't catch that]       ")
                 continue
-            print(f"You ({heard.language}): {heard.text}")
-            reply(heard.text, value)
+            verdict = voice_check.get("v")
+            verified = True if verdict is None else verdict.verified
+            note = "" if verified else ", not your voice: can chat, can't act"
+            print(f"You ({heard.language}{note}): {heard.text}")
+            if not verified:
+                show.note("voice not recognised", 3.0)
+            reply(heard.text, value, verified=verified)
     finally:
         monitor.stop()
         listener.stop()
@@ -342,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--voices", action="store_true", help="listen to the voices and pick one")
     parser.add_argument("--no-orb", action="store_true", help="voice mode without the orb window")
     parser.add_argument("--check", action="store_true", help="self-check: is everything working? (and fix it)")
+    parser.add_argument("--enroll", action="store_true", help="teach ORION your voice (about 30 seconds)")
+    parser.add_argument("--forget-voice", action="store_true", help="delete your saved voiceprint")
     args = parser.parse_args(argv)
 
     cfg = load_config()
@@ -350,6 +392,14 @@ def main(argv: list[str] | None = None) -> int:
         from orion.selfcheck import main as self_check
 
         return self_check(cfg)
+    if args.enroll:
+        from orion.enroll import main as enroll
+
+        return enroll(cfg)
+    if args.forget_voice:
+        from orion.enroll import forget
+
+        return forget()
     if args.voices:
         from orion.voices import audition
 

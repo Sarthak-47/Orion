@@ -61,6 +61,14 @@ class UiConfig:
 
 
 @dataclass
+class VoiceIdConfig:
+    # Speaker verification: once you've enrolled (python -m orion --enroll), only your voice can make
+    # ORION act or go online; other voices can still chat.
+    enabled: bool = True
+    threshold: float = 0.35  # how alike a voice must be to yours (0-1); higher is stricter
+
+
+@dataclass
 class PowerConfig:
     # On battery: speech recognition on the CPU (small model) and a slower orb, to save power.
     battery_saver: bool = True
@@ -84,6 +92,7 @@ class Config:
     ui: UiConfig = field(default_factory=UiConfig)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     power: PowerConfig = field(default_factory=PowerConfig)
+    voice: VoiceIdConfig = field(default_factory=VoiceIdConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

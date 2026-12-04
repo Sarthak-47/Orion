@@ -166,7 +166,9 @@ def gate(folders, tmp_path):
     root, _ = folders
     cfg = ToolsConfig(read_folders=[str(root / "Documents"), str(root / "Downloads")])
     # Test folders live inside the project (.tmp), which ORION normally refuses to read.
-    registry = build_registry(cfg, protected=[])
+    from orion.tools.reminders import Reminders
+
+    registry = build_registry(cfg, protected=[], reminders=Reminders(path=tmp_path / "reminders.json"))
     return GatedTools(Gatekeeper(registry, AuditLog(tmp_path / "audit")))
 
 
@@ -218,6 +220,16 @@ def test_schemas_list_every_usable_tool_with_parameters(gate):
         "unmute",
         "read_screen",
         "weather",
+        "open_app",
+        "close_app",
+        "switch_to_app",
+        "play_pause",
+        "next_track",
+        "previous_track",
+        "set_timer",
+        "set_reminder",
+        "list_reminders",
+        "cancel_reminder",
     }
     assert schemas["set_volume"]["parameters"]["properties"]["percent"]["type"] == "integer"
     assert schemas["calculate"]["parameters"]["required"] == ["expression"]

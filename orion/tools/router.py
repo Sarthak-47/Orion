@@ -42,6 +42,18 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         ),
         "Use the calculate tool for the arithmetic.",
     ),
+    (
+        re.compile(r"\b(remind|reminders?|timers?|alarm|wake me|countdown)\b", re.IGNORECASE),
+        "Use set_reminder, set_timer, list_reminders or cancel_reminder for this.",
+    ),
+    (
+        re.compile(r"\b(open|launch|close|switch to)\b", re.IGNORECASE),
+        "If this is about an app, use open_app, close_app or switch_to_app.",
+    ),
+    (
+        re.compile(r"\b(pause|resume|next (song|track)|previous (song|track)|skip (this|the) (song|track))\b", re.I),
+        "Use play_pause, next_track or previous_track for this.",
+    ),
 ]
 
 # The brain promising to look something up (without having called a tool).
@@ -53,7 +65,37 @@ PROMISE = re.compile(
 )
 
 
-_TOOL_NAMES = re.compile(r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen)\b")
+_TOOL_NAMES = re.compile(
+    r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen|set_reminder|set_timer"
+    r"|list_reminders|cancel_reminder|open_app|close_app|switch_to_app|play_pause|next_track|previous_track)\b"
+)
+
+
+# The brain claiming it did something ("I've opened Chrome", "I'm now playing ..."). Allowed only if
+# an action really ran this turn; otherwise it's a false claim and is never spoken.
+CLAIM = re.compile(
+    r"\b(I've|I have|I just|I've just|I went ahead and)\s+(just\s+)?"
+    r"(opened|typed|written|wrote|played|started|switched|closed|launched|sent|searched|set|created|saved"
+    r"|deleted|moved|turned|paused|resumed|skipped|muted|unmuted|changed|cancell?ed|added|scheduled|booked"
+    r"|ordered|called|emailed|messaged|navigated|clicked|pressed|entered|filled|installed|downloaded"
+    r"|uploaded|posted|copied|pasted|brought)\b"
+    r"|\bI'?m\s+(now\s+)?(playing|typing|opening|searching|switching|sending|launching|closing)\b"
+    r"|\b(is|are)\s+(now\s+)?(playing|open|opened|typed|paused|closed|muted|launched|running)\b",
+    re.IGNORECASE,
+)
+
+
+# Tools that look facts up. When a question needs one of these, the answer must come from the tool,
+# so the conversation holds back any answer until it has run. Action tools (apps, reminders, media)
+# aren't in this list: "I can't do that yet" is a fine answer without them.
+FACT_TOOLS = frozenset(
+    {"weather", "pc_status", "running_apps", "read_file", "list_folder", "calculate", "read_screen", "list_reminders"}
+)
+
+
+def needs_lookup(user_text: str, available: set[str]) -> bool:
+    """True if this question needs a fact only a tool can give (so a made-up answer must not be spoken)."""
+    return bool(keyword_tools(user_text) & FACT_TOOLS & available)
 
 
 def keyword_tools(user_text: str) -> set[str]:
@@ -69,7 +111,7 @@ def tool_hints(user_text: str, available: set[str]) -> str:
     """Hints for the tools this question seems to need (only tools that are actually available)."""
     out = []
     for pattern, hint in _HINTS:
-        needed = re.findall(r"\b(weather|pc_status|running_apps|read_file|calculate|read_screen)\b", hint)
+        needed = _TOOL_NAMES.findall(hint)
         if pattern.search(user_text) and any(n in available for n in needed):
             out.append(hint)
     return " ".join(out)

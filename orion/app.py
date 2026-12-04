@@ -29,16 +29,20 @@ from orion.internet import (
     parse_command,
     yes_or_no,
 )
+from orion.quick_commands import match as quick_match
 from orion.safety import ActionRequest, AuditLog, Gatekeeper, ToolRegistry
-from orion.safety.gatekeeper import Status
+from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
 from orion.tools import build_registry
-from orion.tools.router import keyword_tools, tool_hints
+from orion.tools.reminders import announcement
+from orion.tools.router import keyword_tools, needs_lookup, tool_hints
 from orion.watchdog import Health, Watchdog
 
 RESTARTING = "My brain is restarting, one moment."
 BRAIN_DOWN = "Sorry, my brain isn't responding right now. Please check that Ollama works."
+ONLY_OWNER = "Sorry, I only do that for my owner."
+ONLY_OWNER_ONLINE = "Sorry, only my owner can let me go online."
 PENDING_SECONDS = 120  # how long "may I go online?" waits for your yes or no
 
 
@@ -70,6 +74,7 @@ class GatedTools:
         self.on_activity = on_activity
         self.masker = masker or Masker()
         self.selector = None  # set once the meaning model has loaded (orion.tools.selector.ToolSelector)
+        self.speaker_verified = True  # set per request: was it your voice (or typed)?
 
     def schemas(self, *texts: str) -> list[dict]:
         """Tools to offer for this question (and the one before it). Without a selector: all tools."""
@@ -88,6 +93,11 @@ class GatedTools:
         available = {t.name for t in self.gatekeeper.registry if self.gatekeeper.usable(t)}
         return tool_hints(user_text, available)
 
+    def needs_lookup(self, user_text: str) -> bool:
+        """Does this question need a fact that only a tool can give? (Then answers wait for the tool.)"""
+        available = {t.name for t in self.gatekeeper.registry if self.gatekeeper.usable(t)}
+        return needs_lookup(user_text, available)
+
     def run(self, call: ToolCall, reason: str, context: str = "") -> str:
         tool = self.gatekeeper.registry.get(call.name)
         ungrounded = _ungrounded_place(call, context or reason)
@@ -97,7 +107,9 @@ class GatedTools:
             self.on_activity(tool.activity)
         # Placeholders like [phone-1] become the real values only here, on the gatekeeper's side.
         args = self.masker.unmask_args(dict(call.arguments))
-        result = self.gatekeeper.run(ActionRequest(call.name, args, reason=reason))
+        result = self.gatekeeper.run(
+            ActionRequest(call.name, args, reason=reason, speaker_verified=self.speaker_verified)
+        )
         if result.status == Status.BLOCKED and result.reason.startswith(INTERNET_OFF):
             # Not the brain's decision: stop this answer, and ORION asks you whether to go online.
             raise InternetNeeded(tool.activity if tool else "")
@@ -152,6 +164,12 @@ class OrionApp:
         )
         self.masker = Masker()
         self.tools = GatedTools(self.gatekeeper, masker=self.masker)
+        self.reminders = self.registry.services.get("reminders")
+        if self.reminders is not None:
+            self.reminders.on_due = self._reminder_due
+        apps = self.registry.services.get("apps")
+        if apps is not None:
+            apps.catalog.load_in_background()  # the Start-menu list takes ~3 s to read
         # The fast path's small meaning model loads in the background; until then everything goes to the brain.
         self.fast_path = None
         if cfg.tools.fast_path:
@@ -177,9 +195,18 @@ class OrionApp:
 
     def start_background(self) -> None:
         self.watchdog.start()
+        if self.reminders is not None:
+            self.reminders.start()  # also mentions any that came due while ORION was off
+
+    def _reminder_due(self, reminder, missed: bool) -> None:
+        self.audit.record("reminder_due", kind=reminder.kind, missed=missed)
+        self.on_note("reminder" if reminder.kind == "reminder" else "timer done")
+        self.say(announcement(reminder, missed))
 
     def shutdown(self) -> None:
         self.watchdog.stop()
+        if self.reminders is not None:
+            self.reminders.stop()
         self.audit.record("stop")
         if self.speaker is not None:
             self.speaker.close()
@@ -199,11 +226,21 @@ class OrionApp:
         turn_ended_at: float | None = None,
         cancelled: Callable[[], bool] = lambda: False,
         speak: bool = True,
+        verified: bool = True,
     ) -> tuple[str, Timing] | None:
-        """Handle one request: internet commands and answers first, then the fast path, then the brain."""
+        """Handle one request: internet commands and answers first, then the fast path, then the brain.
+
+        `verified`: said in your enrolled voice (typed requests always count as yours). Other voices
+        can chat and ask questions, but the gatekeeper refuses their actions, and they can't let
+        ORION go online.
+        """
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
+        self.tools.speaker_verified = verified
         command = parse_command(text)
         if command is not None:
+            if command == ON and not verified:
+                self.audit.record("internet", on=True, refused="not the owner's voice")
+                return self._quick_reply(text, ONLY_OWNER_ONLINE, start, speak, "internet on: refused")
             return self._quick_reply(text, self._internet_command(command), start, speak, "internet " + command)
         pending, self._pending = self._pending, None
         if pending is not None and time.monotonic() - pending[1] < PENDING_SECONDS:
@@ -211,6 +248,9 @@ class OrionApp:
             if answer is False:
                 self.audit.record("internet_once", allowed=False)
                 return self._quick_reply(text, DECLINED, start, speak, "internet: no")
+            if answer is True and not verified:
+                self.audit.record("internet_once", allowed=False, refused="not the owner's voice")
+                return self._quick_reply(text, ONLY_OWNER_ONLINE, start, speak, "internet yes: refused")
             if answer is True:
                 # Your "yes" covers this one request only; the switch itself doesn't change.
                 self.audit.record("internet_once", allowed=True)
@@ -262,17 +302,30 @@ class OrionApp:
             print(f"\n  [fast path unavailable: {exc}]")
 
     def try_fast_path(self, text: str, turn_ended_at: float | None = None, speak: bool = True):
-        """Common commands ("volume badha do") run instantly without the brain. None: not a command."""
+        """Common commands run instantly without the brain. None: not a command.
+
+        First exact-shape commands ("open spotify", "pause", "timer for 10 minutes"), then the
+        meaning-based ones ("turn it up a bit")."""
+        start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
+        apps = self.registry.services.get("apps")
+        quick = quick_match(text, is_app=lambda n: apps is not None and apps.catalog.find(n) is not None)
+        if quick is not None and quick.tool in self.registry:
+            result = self.tools.run(ToolCall(quick.tool, quick.args), reason=text)
+            if result.startswith(("BLOCKED", "ERROR", "WRONG", "NOT CONFIRMED")):
+                reply = ONLY_OWNER if NOT_YOUR_VOICE in result else "Sorry, I couldn't do that."
+            else:
+                reply = quick.reply or result
+            self.audit.record("quick_command", command=quick.tool)
+            return self._quick_reply(text, reply, start, speak, quick.tool, remember=True)
         if self.fast_path is None:
             return None
-        start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         found = self.fast_path.match(text)
         if found is None:
             return None
         cmd = found.command
         result = self.tools.run(ToolCall(cmd.name, found.args), reason=text)
         failed = result.startswith(("BLOCKED", "ERROR", "WRONG", "NOT CONFIRMED"))
-        reply = "Sorry, I couldn't do that." if failed else cmd.reply
+        reply = (ONLY_OWNER if NOT_YOUR_VOICE in result else "Sorry, I couldn't do that.") if failed else cmd.reply
         self.audit.record("fast_path", command=cmd.name, score=round(found.score, 3))
         # The brain sees it in the history, so "turn it up more" later makes sense.
         return self._quick_reply(text, reply, start, speak, cmd.name, remember=True)

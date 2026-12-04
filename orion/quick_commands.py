@@ -1,0 +1,83 @@
+"""Exact-shape commands that run instantly, without the brain: apps, media keys, timers.
+
+Unlike the meaning-based fast path (volume), these are matched by fixed patterns: they act, so they
+should be predictable. Anything that doesn't fit a pattern exactly goes to the brain. They still go
+through the gatekeeper like every other action (and need your voice once you've enrolled).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+_POLITE = r"(?:(?:hey\s+)?orion[,!]?\s+)?(?:please\s+|can you\s+|could you\s+)?"
+_END = r"(?:\s+please)?[.!?]?\s*$"
+
+_APP = re.compile(rf"^{_POLITE}(open|launch|start|close|quit|exit|switch to|go to)\s+(?:the\s+)?(.+?){_END}", re.I)
+_PLAY_PAUSE = re.compile(
+    # Not "stop": that usually means "stop talking", and the play/pause key would start music if none plays.
+    rf"^{_POLITE}(pause|resume|unpause|play)(?:\s+(?:the\s+)?(?:music|song|video|it|playback|track))?{_END}",
+    re.I,
+)
+_NEXT = re.compile(rf"^{_POLITE}(?:next|skip)(?:\s+(?:this\s+|the\s+)?(?:song|track|video|one))?{_END}", re.I)
+# Not a bare "go back": too common in conversation.
+_PREVIOUS = re.compile(
+    rf"^{_POLITE}(?:previous|last|go back to the previous)(?:\s+(?:song|track|video|one))?{_END}", re.I
+)
+_TIMER = re.compile(
+    rf"^{_POLITE}(?:set\s+(?:a\s+)?|start\s+(?:a\s+)?)?timer\s+for\s+(\d+(?:\.\d+)?|an?|one|half\s+an?)\s*"
+    rf"(seconds?|secs?|minutes?|mins?|hours?|hrs?)(?:\s+for\s+(.+?))?{_END}",
+    re.I,
+)
+
+_APP_TOOLS = {
+    "open": "open_app",
+    "launch": "open_app",
+    "start": "open_app",
+    "close": "close_app",
+    "quit": "close_app",
+    "exit": "close_app",
+    "switch to": "switch_to_app",
+    "go to": "switch_to_app",
+}
+
+
+@dataclass
+class Quick:
+    tool: str
+    args: dict = field(default_factory=dict)
+    reply: str = ""  # fixed reply; empty: use what the tool says ("Opened Spotify.")
+
+
+def _amount(word: str) -> float:
+    word = word.lower()
+    if word in ("a", "an", "one"):
+        return 1.0
+    if word.startswith("half"):
+        return 0.5
+    return float(word)
+
+
+def match(text: str, is_app: Callable[[str], bool] = lambda _n: False) -> Quick | None:
+    text = text.strip()
+    if not text or len(text) > 80:
+        return None
+    m = _TIMER.match(text)
+    if m:
+        amount, unit, label = _amount(m.group(1)), m.group(2).lower(), (m.group(3) or "").strip()
+        minutes = amount / 60 if unit.startswith("s") else amount * 60 if unit.startswith("h") else amount
+        return Quick("set_timer", {"minutes": minutes, "label": label}, "")
+    if _PLAY_PAUSE.match(text):
+        return Quick("play_pause", reply="Done, sir.")
+    if _NEXT.match(text):
+        return Quick("next_track", reply="Next one, sir.")
+    if _PREVIOUS.match(text):
+        return Quick("previous_track", reply="Previous one, sir.")
+    m = _APP.match(text)
+    if m:
+        name = m.group(2)
+        # Only a real Start-menu app ("open spotify"), not "open the file notes.txt" or "start a timer".
+        if is_app(name):
+            return Quick(_APP_TOOLS[m.group(1).lower()], {"name": name})
+    return None

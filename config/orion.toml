@@ -76,3 +76,11 @@ read_folders = []
 # accurate) and the orb animates more slowly, to save power. Set false to keep full speed.
 # (Low GPU memory or a game always moves speech recognition to the CPU, whatever this says.)
 battery_saver = true
+
+[voice]
+# Speaker verification. After you enrol (python -m orion --enroll, about 30 seconds), only your
+# voice can make ORION act (volume, apps, ...) or go online; other voices can still chat.
+# Typed requests always count as yours. Delete your voiceprint with: python -m orion --forget-voice
+enabled = true
+# How alike a voice must be to yours, 0 to 1. Raise it if others get through, lower it if you don't.
+threshold = 0.35

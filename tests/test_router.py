@@ -43,3 +43,35 @@ def test_promises_are_spotted(text):
 
 def test_ordinary_answers_are_not_promises():
     assert not PROMISE.search("It is 29 degrees and cloudy in Chennai, sir.")
+
+
+def test_only_fact_questions_hold_back_answers():
+    from orion.tools.router import needs_lookup
+
+    assert needs_lookup("Will it rain in Pune?", ALL)
+    assert needs_lookup("How's my battery?", ALL)
+    assert not needs_lookup("Send an email to my boss saying I quit.", ALL | {"open_app", "close_app"})
+    assert not needs_lookup("Open spotify", ALL | {"open_app"})
+    assert not needs_lookup("Remind me to call mom", ALL | {"set_reminder"})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I've typed it in Notepad.",
+        "I have opened Chrome for you.",
+        "I'm now playing Hamnawa Mere.",
+        "Spotify is now playing.",
+    ],
+)
+def test_action_claims_are_spotted(text):
+    from orion.tools.router import CLAIM
+
+    assert CLAIM.search(text)
+
+
+@pytest.mark.parametrize("text", ["I can open Chrome if you like.", "I've been well, thanks.", "Shall I set a timer?"])
+def test_offers_and_small_talk_are_not_claims(text):
+    from orion.tools.router import CLAIM
+
+    assert not CLAIM.search(text)

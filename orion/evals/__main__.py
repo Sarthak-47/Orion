@@ -16,6 +16,7 @@ from orion.conversation import Conversation  # noqa: E402
 from orion.evals import load_cases, score, summarize  # noqa: E402
 from orion.safety import AuditLog, Gatekeeper  # noqa: E402
 from orion.tools import build_registry  # noqa: E402
+from orion.tools.reminders import Reminders  # noqa: E402
 
 
 class RecordingTools(GatedTools):
@@ -37,7 +38,10 @@ def main() -> int:
     server, brain = start_brain(cfg)
     # The evals test the weather tool, so they run with the internet allowed.
     gatekeeper = Gatekeeper(
-        build_registry(cfg.tools), AuditLog(LOGS / "evals" / "audit"), internet_allowed=lambda: True
+        # Evals use their own reminder file, so they never touch your real reminders.
+        build_registry(cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json")),
+        AuditLog(LOGS / "evals" / "audit"),
+        internet_allowed=lambda: True,
     )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder

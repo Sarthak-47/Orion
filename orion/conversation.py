@@ -14,7 +14,7 @@ from typing import Protocol
 from orion.brain.base import Brain, Message, ToolCall
 from orion.brain.persona import system_prompt, turn_hint
 from orion.speech_text import SentenceStream, strip_thinking
-from orion.tools.router import PROMISE
+from orion.tools.router import CLAIM, PROMISE
 
 
 class Voice(Protocol):
@@ -36,6 +36,12 @@ class ToolHost(Protocol):
 MAX_TOOL_ROUNDS = 3  # tool calls per question, so a confused model can't loop
 NUDGE = "(You answered without calling a tool. Call the right tool now, then answer briefly from its result.)"
 CANT_CHECK = "Sorry, I couldn't check that properly just now."
+CANT_DO = "Sorry, sir, I can't do that yet."
+CLAIM_NUDGE = (
+    "(You said you did something, but no tool ran, so it did not happen. If one of your tools can do it, "
+    "call it now. If not, say plainly and briefly that you can't do that yet. Never claim an action you didn't do.)"
+)
+_SENTENCE_END = re.compile(r"(?<=[.!?।])\s+")
 
 
 def _unverified(text: str) -> bool:
@@ -131,32 +137,53 @@ class Conversation:
         context = " | ".join(
             [m["content"] for m in self.history[-2 * self.history_turns :] if m["role"] == "user"] + [user_text]
         )
-        # A question that needs a tool: hold back any answer with numbers until the tool has really run,
-        # so an invented "22°C" is never spoken.
-        hold = bool(hint)
+        # A question that needs a fact only a tool can give (weather, battery, screen): hold back any
+        # answer until the tool has really run, so an invented "22°C" is never spoken. Requests for
+        # actions aren't held: "I can't do that yet" is a fine answer without a tool.
+        lookup = getattr(self.tools, "needs_lookup", None)
+        hold = bool(hint) and (lookup(user_text) if lookup else True)
         used_tool = False
         nudged = False
+        claim_nudged = False
 
         new_round = [False]
+        # Text waits here until a sentence is complete; each sentence is checked before it is shown or
+        # spoken. A sentence claiming an action ("I've opened Chrome") when no action ran this turn is a
+        # false claim: it is dropped, and the rest of that round is suppressed.
+        pending = [""]
+        false_claim = [False]
+
+        def release(sentence: str) -> None:
+            if not sentence or false_claim[0]:
+                return
+            if not used_tool and CLAIM.search(sentence):
+                false_claim[0] = True
+                return
+            if new_round[0] and parts and not parts[-1][-1:].isspace() and not sentence[:1].isspace():
+                sentence = " " + sentence  # a new round's text must not run into the previous sentence
+            new_round[0] = False
+            parts.append(sentence)
+            self.on_text(sentence)
+            if voice is not None:
+                for spoken in sentences.feed(sentence):
+                    voice.say(spoken)
 
         def emit(text: str) -> None:
-            text = text.replace("*", "")  # markdown emphasis ("*Rage 2*") is never shown or spoken
-            if not text:
-                return
-            if new_round[0] and parts and not parts[-1][-1:].isspace() and not text[:1].isspace():
-                text = " " + text  # a new round's text must not run into the previous sentence
-            new_round[0] = False
-            parts.append(text)
-            self.on_text(text)
-            if voice is not None:
-                for sentence in sentences.feed(text):
-                    voice.say(sentence)
+            pending[0] += text.replace("*", "")  # markdown emphasis ("*Rage 2*") is never shown or spoken
+            *done, pending[0] = _SENTENCE_END.split(pending[0])
+            for sentence in done:
+                release(sentence + " ")  # keep the space the split removed
+
+        def flush_pending() -> None:
+            rest, pending[0] = pending[0], ""
+            release(rest)
 
         for _round in range(MAX_TOOL_ROUNDS + 1):
             calls: list[ToolCall] = []
             said: list[str] = []
             holding = hold and not used_tool
             new_round[0] = True
+            false_claim[0] = False
             for item in self.brain.stream_reply(messages, tools=schemas or None):
                 if cancelled():
                     break
@@ -169,9 +196,25 @@ class Conversation:
                 if not holding:
                     emit(item)
             text = "".join(said)
+            if not calls and not holding:
+                flush_pending()  # the round's last sentence (with tool calls, it is checked after they run)
             if cancelled() or self.tools is None:
                 if holding:
                     emit(text)
+                    flush_pending()
+                break
+            if not calls and false_claim[0]:
+                # It claimed an action that never happened. Make it act for real, or say it can't.
+                if not claim_nudged:
+                    claim_nudged = True
+                    trace.nudges += 1
+                    messages.append({"role": "assistant", "content": text})
+                    messages.append({"role": "user", "content": CLAIM_NUDGE})
+                    continue
+                false_claim[0] = False  # the honest fallback must get through
+                pending[0] = ""
+                emit(CANT_DO)
+                flush_pending()
                 break
             if not calls:
                 if holding and _unverified(text) and not nudged:
@@ -183,9 +226,11 @@ class Conversation:
                     continue
                 if holding and _unverified(text):
                     emit(CANT_CHECK)  # still guessing after a nudge: say so instead of the guess
+                    flush_pending()
                     break
                 if holding:
                     emit(text)  # e.g. "Which city?" is fine
+                    flush_pending()
                     break
                 # "Let me check, one moment" with no tool call: make it actually check (once).
                 if used_tool or nudged or not schemas or not PROMISE.search(text):
@@ -196,6 +241,7 @@ class Conversation:
                 messages.append({"role": "user", "content": NUDGE})
                 continue
             used_tool = True
+            flush_pending()  # text said before the tool call (now that an action has run)
             # Run each requested tool through the gatekeeper, then let the brain answer with the results.
             messages.append({"role": "assistant", "content": text, "tool_calls": [c.as_message_part() for c in calls]})
             for call in calls:
@@ -204,6 +250,7 @@ class Conversation:
                 trace.tool_calls.append((call.name, dict(call.arguments), result))
             if _round == MAX_TOOL_ROUNDS - 1:
                 schemas = None  # last round: answer with what we have, no more tools
+        flush_pending()
         if voice is not None and not cancelled():
             for sentence in sentences.flush():
                 voice.say(sentence)

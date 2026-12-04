@@ -25,6 +25,9 @@ from orion.safety.limits import RateLimiter
 from orion.safety.tiers import Level, Tier, Verdict
 from orion.safety.tools import Tool, ToolRegistry
 
+# Refusal reason when a request came from a voice that isn't the enrolled owner's.
+NOT_YOUR_VOICE = "Not the owner's voice"
+
 
 @dataclass(frozen=True)
 class ActionRequest:
@@ -34,6 +37,8 @@ class ActionRequest:
     untrusted_args: frozenset[str] = frozenset()
     # What the user asked for, for the audit log ("why").
     reason: str = ""
+    # Said in your enrolled voice (or typed by you). Other voices can chat, but not act.
+    speaker_verified: bool = True
 
 
 class Status(StrEnum):
@@ -112,6 +117,10 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is something ORION never does; please do it yourself.")
         if tool.needs_enabling and tool.name not in self.enabled_abilities:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
+        if tool.tier >= Tier.LOCAL and not request.speaker_verified:
+            return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can make ORION do that.")
+        if tool.needs_internet and not request.speaker_verified and not self.internet_allowed():
+            return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can let ORION go online.")
         if tool.needs_internet and not self.internet_allowed():
             return Verdict.block(f"{INTERNET_OFF}: {tool.name} needs it and you haven't allowed it.")
         unexpected = set(request.args) - set(tool.params)

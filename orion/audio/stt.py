@@ -157,8 +157,9 @@ class Transcriber:
             language=language,
             beam_size=1,
             vad_filter=True,
-            # Helps Whisper with Indian names and places.
-            initial_prompt="Orion, India.",
+            # Helps Whisper with Indian names and places, and the app names people say to ORION
+            # (it once heard "open Chrome" as "open crow").
+            initial_prompt="Orion, India. Chrome, Spotify, Notepad, YouTube, VS Code.",
         )
         text = " ".join(s.text.strip() for s in segments).strip()
         return Transcript(text, language, seconds)

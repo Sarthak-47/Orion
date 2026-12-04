@@ -12,7 +12,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 2a: first tools.** Battery and PC status, open apps, an exact calculator, weather for any city, and reading files in Documents / Downloads / Desktop. Secrets (.env, .ssh, keys, browser logins) are always blocked, and every tool call goes through the gatekeeper.
 - ✅ **Phase 2b: instant commands, masking, screen.** "Turn it up a bit" or "mute" runs instantly without the brain; phone, card, OTP, Aadhaar and PAN numbers are hidden from the brain; Ctrl+Alt+W or "what's on my screen?" reads the window in front. ORION is now English-only.
 - ✅ **Phase 2c: self-check, power modes, "What ORION sees", internet switch.** `--check` / Ctrl+Alt+F11 checks everything and offers fixes; speech recognition moves to the CPU when GPU memory is low, a game runs, or on battery; Ctrl+Alt+F12 shows exactly what the brain got; an internet switch: off to begin with, ORION asks before going online, and "turn on the internet" / "go offline" flips it.
-- Next: **Phase 3**, local actions (apps, media, reminders, documents), speaker verification, tray and status capsule.
+- ✅ **Phase 3a: your voice, apps, media, reminders.** After `python -m orion --enroll`, only your voice can make ORION act or go online. "Open Spotify", "close Chrome", "pause", "next song", "set a timer for 10 minutes", "remind me to call mom at 6 pm".
+- Next: **Phase 3b**, typing into apps, opening websites and YouTube searches, routines, documents.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -38,7 +39,7 @@ Everything ORION downloads (packages, models, caches) stays inside this folder.
 
 ```powershell
 py -3.11 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 .venv\Scripts\python.exe -m orion
 ```
 
@@ -50,6 +51,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
+| `python -m orion --enroll` | Teach ORION your voice (30 seconds); then only your voice can make it act. `--forget-voice` deletes it. |
 | `python -m orion --check` | Self-check: is everything working? Offers to fix what it can. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's voice. |
 

@@ -1,5 +1,5 @@
 # ORION runtime dependencies (Windows, Python 3.11). Install only into .venv:
-#   .venv\Scripts\python.exe -m pip install -r requirements.txt
+#   .venv\Scripts\python.exe -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 # Exact versions of everything (including sub-dependencies) are in requirements-lock.txt.
 faster-whisper==1.2.1
 kokoro-onnx==0.6.1
@@ -26,3 +26,8 @@ winrt-Windows.Globalization==4!10.0.28000.2957
 winrt-Windows.Graphics.Imaging==4!10.0.28000.2957
 winrt-Windows.Media.Ocr==4!10.0.28000.2957
 winrt-Windows.Storage.Streams==4!10.0.28000.2957
+# Voice ID (speaker verification). CPU-only PyTorch, from https://download.pytorch.org/whl/cpu:
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+speechbrain==1.1.2
+torch==2.15.0+cpu
+torchaudio==2.11.1+cpu
