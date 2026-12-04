@@ -79,11 +79,12 @@ class OrionApp:
         text: str,
         turn_ended_at: float | None = None,
         cancelled: Callable[[], bool] = lambda: False,
+        speak: bool = True,
     ) -> tuple[str, Timing] | None:
         """Ask the brain; if it has died, restart it, tell the user, and retry once."""
         for attempt in (1, 2):
             try:
-                return self.conv.ask(text, turn_ended_at=turn_ended_at, cancelled=cancelled)
+                return self.conv.ask(text, turn_ended_at=turn_ended_at, cancelled=cancelled, speak=speak)
             except BrainError as exc:
                 self.audit.record("brain_error", error=str(exc), attempt=attempt)
                 if attempt == 2:

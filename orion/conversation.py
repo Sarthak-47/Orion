@@ -55,15 +55,18 @@ class Conversation:
         user_text: str,
         turn_ended_at: float | None = None,
         cancelled: Callable[[], bool] = lambda: False,
+        speak: bool = True,
     ) -> tuple[str, Timing]:
         """Send one user turn; speak and return the reply with its timing.
 
         `cancelled` is checked between chunks; when it returns True the reply stops early.
+        With speak=False the reply is only shown, not spoken (Quiet mode).
         """
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         timing = Timing()
-        if self.voice is not None:
-            self.voice.on_first_audio = lambda: setattr(timing, "first_audio", time.perf_counter() - start)
+        voice = self.voice if speak else None
+        if voice is not None:
+            voice.on_first_audio = lambda: setattr(timing, "first_audio", time.perf_counter() - start)
         sentences = SentenceStream()
         parts: list[str] = []
         for chunk in self.brain.stream_reply(self.messages_for(user_text)):
@@ -73,12 +76,12 @@ class Conversation:
                 timing.first_text = time.perf_counter() - start
             parts.append(chunk)
             self.on_text(chunk)
-            if self.voice is not None:
+            if voice is not None:
                 for sentence in sentences.feed(chunk):
-                    self.voice.say(sentence)
-        if self.voice is not None and not cancelled():
+                    voice.say(sentence)
+        if voice is not None and not cancelled():
             for sentence in sentences.flush():
-                self.voice.say(sentence)
+                voice.say(sentence)
         reply = strip_thinking("".join(parts)).strip()
         timing.total = time.perf_counter() - start
         self.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}]

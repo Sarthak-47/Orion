@@ -53,6 +53,14 @@ class InputConfig:
     talk_key: str = "alt_r"
     quiet_hotkey: str = "ctrl+alt+z"
     kill_hotkey: str = "ctrl+alt+k"
+    type_hotkey: str = "ctrl+alt+j"
+
+
+@dataclass
+class UiConfig:
+    orb: bool = True
+    orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it
+    orb_corner: str = "bottom-right"  # bottom-right, bottom-left, top-right, top-left
 
 
 @dataclass
@@ -62,6 +70,7 @@ class Config:
     stt: SttConfig = field(default_factory=SttConfig)
     tts: TtsConfig = field(default_factory=TtsConfig)
     input: InputConfig = field(default_factory=InputConfig)
+    ui: UiConfig = field(default_factory=UiConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

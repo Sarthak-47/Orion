@@ -44,3 +44,13 @@ talk_key = "alt_r"
 #   Ctrl+Alt + B C F J K P V W Z, digits except 4, F1-F12. Taken: Ctrl+Alt+M (and O is grabbed).
 quiet_hotkey = "ctrl+alt+z"
 kill_hotkey = "ctrl+alt+k"
+# Opens a small box to type to ORION instead of speaking (Enter sends, Esc closes).
+type_hotkey = "ctrl+alt+j"
+
+[ui]
+# The ORION orb: a small always-on-top sphere that shows what ORION is doing.
+# Clicks pass straight through it. Turn it off with orb = false (or run with --no-orb).
+orb = true
+orb_size = 200
+# bottom-right, bottom-left, top-right or top-left
+orb_corner = "bottom-right"

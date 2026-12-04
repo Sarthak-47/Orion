@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — Phase 1c: the orb
+
+- **The ORION orb:** a small always-on-top sphere of square pixel points (LED-matrix look) around a glowing core, in a deep, semi-transparent ice blue. Clicks pass through it, it has no taskbar button and never takes focus.
+- **States you can read at a glance:** slow breathing when idle, pixel rings that pulse with your mic while listening, swirling while thinking, ripples and a flaring core in sync with ORION's actual voice while speaking, amber pulse (ready for confirmations), red flicker on errors, dim grey in Quiet mode.
+- **Status pill** under the orb: live waveform bars, a thinking spinner, and short notes ("orion online", "didn't catch that", "quiet mode").
+- **Type to ORION:** Ctrl+Alt+J opens a small box next to the orb; Enter sends, Esc closes. Typed questions also work in Quiet mode, where the reply is shown but not spoken.
+- Drawn with Qt's painter on the CPU: **no GPU use**, about 13% of one CPU core while idle. `--no-orb` (or `orb = false` in `[ui]`) turns it off; size and corner are set in `config/orion.toml`.
+- New dependency: PySide6-Essentials 6.12.1 (inside the venv).
+
 ## 0.2.1 — Proper global shortcuts
 
 - Shortcuts are now real Windows hotkeys: the keys go only to ORION, so nothing is typed into the app you're in (on the English (India) layout, Ctrl+Alt+Q used to also type "æ"), and ORION warns if another program already owns a shortcut.

@@ -10,3 +10,5 @@ httpx==0.29.0
 # CUDA libraries for GPU speech recognition, kept inside the venv.
 nvidia-cublas-cu12==12.9.2.10
 nvidia-cudnn-cu12==9.29.0.40
+# The orb window (Qt widgets only, no web engine).
+PySide6-Essentials==6.12.1

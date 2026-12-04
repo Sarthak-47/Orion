@@ -66,3 +66,11 @@ def test_cancel_stops_the_reply_early():
 def test_works_without_a_voice():
     conv = Conversation(brain=FakeBrain(["Hi."]))
     assert conv.ask("hello")[0] == "Hi."
+
+
+def test_speak_false_shows_the_reply_without_speaking():
+    voice = FakeVoice()
+    conv = Conversation(brain=FakeBrain(["Done, sir."]), voice=voice)
+    reply, _ = conv.ask("Quiet question", speak=False)
+    assert reply == "Done, sir."
+    assert voice.said == []

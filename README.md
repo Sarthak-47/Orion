@@ -8,7 +8,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 
 - ✅ **Phase 1a: talk and hear back.** Hold a key, speak in English, Hindi or Hinglish, and ORION answers aloud.
 - ✅ **Phase 1b: safety core.** Every action goes through a gatekeeper (safe / ask / block), everything is logged privately, a watchdog restarts the brain if it crashes, and an evaluation suite checks ORION's answers.
-- Next: **Phase 1c**, the ORION orb.
+- ✅ **Phase 1c: the orb.** A small always-on-top pixel orb shows what ORION is doing (listening, thinking, speaking, Quiet mode) and reacts to your voice and ORION's; clicks pass through it. Ctrl+Alt+J opens a box to type instead of speaking.
+- Next: **Phase 2**, read-only tools (info, PC stats, reading files and the screen).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -42,9 +43,10 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
+| `python -m orion --no-orb` | Voice mode without the orb window. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's English and Hindi voice. |
 
 Settings (voice, model, talk key) are in [config/orion.toml](config/orion.toml).

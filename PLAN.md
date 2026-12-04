@@ -34,7 +34,7 @@ Budget: **₹0**. Everything runs locally and free.
 | Tools | Python functions with a declared tier; MCP servers where useful |
 | Memory | Layered (see **Brain design**): SQLite + local embeddings, stored locally; consider mem0 (Apache-2.0, runs with Ollama) in Phase 5 |
 | App control | Apps' own APIs first → UI Automation (consider Windows-Use, MIT) → screenshots/vision only as a last resort |
-| UI | Tray icon + transparent always-on-top overlay (PySide6 + QWebEngineView, drawn with HTML Canvas/WebGL); see **Visuals** |
+| UI | Tray icon + transparent always-on-top overlay (PySide6, drawn with QPainter on the CPU, so no GPU and no bundled browser; a web view can be added later for rich cards); see **Visuals** |
 
 Language: **Python 3.11** in a project-local virtual environment (`.venv/`, created from the existing Python 3.11; see [CLAUDE.md](CLAUDE.md) for the project rules). Hardware: i7-14700HX, 32 GB RAM, RTX 4070 Laptop 8 GB.
 
@@ -222,8 +222,8 @@ Note: on this layout Right Alt is sent as Ctrl+Alt, so pressing one of these let
 ORION's look is **our own design**, inspired by Roamies' visual ideas but with no code or art copied.
 
 ### The ORION orb
-- A **sphere of glowing points**, with the 7 main stars of the Orion constellation lit brighter inside it, so it's ORION's own signature.
-- Own palette: ice blue with warm star-gold highlights (distinct from Roamies' teal).
+- A **sphere of square pixel points** (an LED-matrix look) around a glowing pixel core, with a mono-font **status pill** underneath (waveform bars while listening/speaking, a spinner while thinking, short notes like "orion online").
+- Own palette: a deep, semi-transparent ice blue (distinct from Roamies' teal). *(A gold Orion constellation inside the orb was tried in 1c and dropped: it looks cleaner without.)*
 - It **reacts to sound for real**: it ripples with the actual waveform of ORION's voice while speaking and with your mic level while listening.
 - **States you can read at a glance:**
   | State | Look |
@@ -289,7 +289,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
   *Done when:* you hold the key, ask a question in English or Hinglish, and ORION answers aloud in about 2 s, without hearing itself.
 - [x] **Phase 1b — Safety core.** Gatekeeper (`SAFE`/`ASK`/`BLOCK`) with unit tests, audit log with redaction and 90-day rotation, Esc + kill switch + Quiet mode, watchdog that restarts crashed parts, first version of the **evaluation suite**.
   *Done when:* all gatekeeper tests pass, a fake Tier 2 tool is blocked without confirmation, and killing Ollama makes ORION say so and recover.
-- [ ] **Phase 1c — The orb.** First ORION orb (idle / listening / thinking / speaking, reacting to the voice), tap-to-type box.
+- [x] **Phase 1c — The orb.** First ORION orb (idle / listening / thinking / speaking, reacting to the voice), tap-to-type box.
   *Done when:* the orb visibly changes state through a full conversation and costs almost no GPU.
 - [ ] **Phase 2 — Read-only tools.** Meaning-based fast path; sensitive-detail masking; first-run setup wizard; self-check and repair; VRAM budget monitor with CPU fallback and laptop/battery mode; Tier 0 tools — info, PC stats, reading files (secret blocklist + link resolution), screen reading via UI Automation + OCR; per-request tool selection; "What ORION sees" debug panel.
   *Done when:* "Orion, how's my battery and what's the weather?" works, "volume badha do" runs instantly, and reading `.env` or `.ssh` is blocked.
@@ -323,7 +323,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
 
 ## Inspiration
 
-- [Roamies](https://github.com/KenKaiii/Roamies) (AGPL-3.0): ideas only, no code copied. Borrowed: hold-to-talk / tap-to-type, UI Automation + OCR screen reading, `SAFE`/`ASK`/`BLOCK` tested rules, secret and no-write path lists, risky-button rule, log redaction, off-by-default abilities, speak-prose-show-lists, first-chat briefing, scheduled jobs, skills, capture-hidden window, Esc to stop. Visual ideas: a voice-reactive orb of points, cursor reticle, drop-down status capsule, drawing on screen with step-by-step walkthroughs, the user's pen, answer cards (charts, timelines, maps, 3D, quizzes), task trail cards, and "cards are data, never model-written code". ORION's look (Orion-constellation orb, ice-blue/gold palette) is its own.
+- [Roamies](https://github.com/KenKaiii/Roamies) (AGPL-3.0): ideas only, no code copied. Borrowed: hold-to-talk / tap-to-type, UI Automation + OCR screen reading, `SAFE`/`ASK`/`BLOCK` tested rules, secret and no-write path lists, risky-button rule, log redaction, off-by-default abilities, speak-prose-show-lists, first-chat briefing, scheduled jobs, skills, capture-hidden window, Esc to stop. Visual ideas: a voice-reactive orb of points, cursor reticle, drop-down status capsule, drawing on screen with step-by-step walkthroughs, the user's pen, answer cards (charts, timelines, maps, 3D, quizzes), task trail cards, and "cards are data, never model-written code". ORION's look (deep ice-blue pixel orb with a glowing core) is its own.
 - [RealtimeSTT](https://github.com/KoljaB/RealtimeSTT) / [RealtimeTTS](https://github.com/KoljaB/RealtimeTTS) (Apache-2.0): libraries to use for the voice pipeline.
 - [Smart Turn](https://github.com/pipecat-ai/smart-turn) (BSD-2-Clause): end-of-turn detection model. [Pipecat](https://github.com/pipecat-ai/pipecat) as a fallback for barge-in.
 - [GLaDOS](https://github.com/dnhkng/GlaDOS) (MIT): background cores + autonomy core, user requests before background work, inspectable context, Quiet mode, text-only mode, direct-audio model idea.

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from orion.audio.levels import rms_level
 from orion.audio.models import WHISPER_DIR
 from orion.config import SttConfig
 
@@ -45,10 +46,13 @@ class Recorder:
         self._chunks: list[np.ndarray] = []
         self._lock = threading.Lock()
         self._stream = None
+        self.level = 0.0  # loudness of the latest mic chunk, 0..1 (for the orb)
 
     def _callback(self, indata, frames, time, status) -> None:  # noqa: ARG002
+        chunk = indata[:, 0].copy()
+        self.level = rms_level(chunk)
         with self._lock:
-            self._chunks.append(indata[:, 0].copy())
+            self._chunks.append(chunk)
 
     def start(self) -> None:
         with self._lock:
@@ -63,6 +67,7 @@ class Recorder:
             self._stream.stop()
             self._stream.close()
             self._stream = None
+        self.level = 0.0
         with self._lock:
             audio = np.concatenate(self._chunks) if self._chunks else np.zeros(0, np.float32)
             self._chunks = []

@@ -4,9 +4,11 @@ python -m orion            hold the talk key (Right Alt), speak, release
 python -m orion --text     type instead of speaking; replies are still spoken
 python -m orion --mute     type, and read replies on screen only (no audio)
 python -m orion --voices   listen to the voices and pick one
+python -m orion --no-orb   voice mode without the orb window
 
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
+    Ctrl+Alt+J    type to ORION instead of speaking (with the orb)
     Ctrl+Alt+Z    Quiet mode on/off (ORION stops talking and ignores the talk key)
     Ctrl+Alt+K    kill switch: stop everything and quit
 (Shortcuts can be changed in config/orion.toml.)
@@ -108,28 +110,53 @@ def _parse_keys(name: str) -> set:
     return keys
 
 
-def voice_loop(app: OrionApp, cfg: Config) -> None:
+class _NoPresence:
+    """Stand-in when there is no orb."""
+
+    def set(self, mode) -> None:  # noqa: ARG002
+        pass
+
+    def flash_error(self) -> None:
+        pass
+
+    def note(self, text: str, seconds: float = 2.5) -> None:
+        pass
+
+
+def voice_loop(
+    app: OrionApp,
+    cfg: Config,
+    quit_now: threading.Event,
+    recorder=None,
+    presence=None,
+    ui=None,
+    events: queue.Queue | None = None,
+) -> None:
     from pynput import keyboard
 
     from orion.audio.stt import Recorder, Transcriber
+    from orion.ui.presence import Look
 
+    show = presence or _NoPresence()
     speaker = app.speaker
+    show.set(Look.THINKING)
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)
-    recorder = Recorder()
+    recorder = recorder or Recorder()
     talk_keys = _parse_keys(cfg.input.talk_key)
     kill_key = parse_hotkey(cfg.input.kill_hotkey)
     quiet_key = parse_hotkey(cfg.input.quiet_hotkey)
-    events: queue.Queue[tuple[str, float]] = queue.Queue()
+    events = events if events is not None else queue.Queue()
     held = threading.Event()
     interrupt = threading.Event()
-    quit_now = threading.Event()
 
     def on_kill() -> None:
         interrupt.set()
         app.kill()
         print("\n  [Kill switch: stopping everything]")
         quit_now.set()
+        if ui is not None:
+            ui.quit()
 
     def on_quiet() -> None:
         interrupt.set()
@@ -137,7 +164,11 @@ def voice_loop(app: OrionApp, cfg: Config) -> None:
         print(f"\n  [Quiet mode {'ON: ORION is silent and not listening' if on else 'OFF: listening again'}]")
 
     # Real Windows hotkeys: the keys go only to ORION, never typed into your app.
-    shortcuts = GlobalHotkeys({kill_key: on_kill, quiet_key: on_quiet})
+    hotkeys = {kill_key: on_kill, quiet_key: on_quiet}
+    if ui is not None:
+        type_key = parse_hotkey(cfg.input.type_hotkey)
+        hotkeys[type_key] = ui.open_type_box
+    shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
         print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
 
@@ -158,42 +189,89 @@ def voice_loop(app: OrionApp, cfg: Config) -> None:
             held.clear()
             events.put(("stop", time.perf_counter()))
 
+    def reply(text: str, at: float, speak: bool = True) -> None:
+        show.set(Look.THINKING)
+        print(f"{app.conv.name}: ", end="", flush=True)
+        result = app.ask(text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set(), speak=speak)
+        print()
+        show.set(Look.IDLE)
+        if result is None:
+            show.flash_error()
+        elif speak:
+            _report_when_spoken(speaker, "voice", stt_s, result[1])
+
     listener = keyboard.Listener(on_press=on_press, on_release=on_release)
     listener.start()
     app.start_background()
+    show.set(Look.IDLE)
+    show.note("orion online", 3.0)
     key_label = _KEY_LABELS.get(cfg.input.talk_key, cfg.input.talk_key)
+    typing = f" {parse_hotkey(cfg.input.type_hotkey).label}: type instead." if ui is not None else ""
     print(
-        f"\nReady ({transcriber.device} speech recognition). Hold {key_label} and speak; release to send.\n"
+        f"\nReady ({transcriber.device} speech recognition). Hold {key_label} and speak; release to send.{typing}\n"
         f"Esc stops a reply. {quiet_key.label}: Quiet mode. {kill_key.label}: stop and quit.\n"
     )
+    stt_s: float | None = None
     try:
         while not quit_now.is_set():
             try:
                 # A timeout keeps the loop responsive to the kill switch and Ctrl+C.
-                kind, at = events.get(timeout=0.5)
+                kind, value = events.get(timeout=0.5)
             except queue.Empty:
+                continue
+            if kind == "typed":
+                # Typed questions work in Quiet mode too; the reply is then shown, not spoken.
+                interrupt.set()
+                speaker.stop()
+                interrupt.clear()
+                stt_s = None
+                print(f"You (typed): {value}")
+                reply(value, time.perf_counter(), speak=not app.quiet)
                 continue
             if kind == "start":
                 recorder.start()
+                show.set(Look.LISTENING)
                 print("  [listening ...]", end="\r", flush=True)
                 continue
             audio = recorder.stop()
+            show.set(Look.THINKING)
             interrupt.clear()
             t0 = time.perf_counter()
             heard = transcriber.transcribe(audio)
             stt_s = time.perf_counter() - t0
             if not heard.text:
+                show.set(Look.IDLE)
+                show.note("didn't catch that")
                 print("  [didn't catch that]       ")
                 continue
             print(f"You ({heard.language}): {heard.text}")
-            print(f"{app.conv.name}: ", end="", flush=True)
-            result = app.ask(heard.text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set())
-            print()
-            if result is not None:
-                _report_when_spoken(speaker, "voice", stt_s, result[1])
+            reply(heard.text, value)
     finally:
         listener.stop()
         shortcuts.stop()
+
+
+def voice_with_orb(app: OrionApp, cfg: Config) -> None:
+    """Voice mode with the orb: Qt runs on the main thread, the voice loop in a worker thread."""
+    from orion.audio.stt import Recorder
+    from orion.ui.orb import OrbUi
+    from orion.ui.presence import Presence
+
+    speaker = app.speaker
+    recorder = Recorder()
+    presence = Presence(
+        speaking=lambda: speaker.speaking,
+        voice_level=lambda: speaker.level,
+        mic_level=lambda: recorder.level,
+        quiet=lambda: app.quiet,
+    )
+    events: queue.Queue = queue.Queue()
+    quit_now = threading.Event()
+    ui = OrbUi(cfg.ui, presence, on_typed=lambda text: events.put(("typed", text)))
+    try:
+        ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=presence, ui=ui, events=events))
+    finally:
+        quit_now.set()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -203,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--text", action="store_true", help="type instead of speaking")
     parser.add_argument("--mute", action="store_true", help="type, and show replies without audio")
     parser.add_argument("--voices", action="store_true", help="listen to the voices and pick one")
+    parser.add_argument("--no-orb", action="store_true", help="voice mode without the orb window")
     args = parser.parse_args(argv)
 
     cfg = load_config()
@@ -229,8 +308,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.text or args.mute:
             app.start_background()
             text_loop(app)
+        elif cfg.ui.orb and not args.no_orb:
+            voice_with_orb(app, cfg)
         else:
-            voice_loop(app, cfg)
+            voice_loop(app, cfg, threading.Event())
     except KeyboardInterrupt:
         pass
     except (BrainError, RuntimeError, TimeoutError, FileNotFoundError) as exc:

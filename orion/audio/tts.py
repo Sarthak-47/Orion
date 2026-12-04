@@ -11,10 +11,12 @@ from __future__ import annotations
 import os
 import queue
 import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
 
+from orion.audio.levels import LevelMeter, rms_level
 from orion.audio.models import ensure_kokoro
 from orion.config import TtsConfig
 from orion.speech_text import is_hindi
@@ -79,6 +81,8 @@ class Speaker:
         self._lock = threading.Lock()
         self._idle = threading.Condition(self._lock)
         self.on_first_audio: Callable[[], None] | None = None
+        self.meter = LevelMeter()  # how loud the voice is right now (for the orb)
+        self._heard_until = 0.0
         # One stream for the whole session, with a generous buffer: no stutter, no restart per sentence.
         self._stream = sd.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", latency="high")
         self._stream.start()
@@ -108,6 +112,7 @@ class Speaker:
             self._gen += 1
             self._pending = 0
             self._idle.notify_all()
+        self.meter.clear()
 
     def wait(self) -> None:
         """Block until everything queued has been spoken (or stopped)."""
@@ -118,6 +123,11 @@ class Speaker:
         self.stop()
         self._stream.stop()
         self._stream.close()
+
+    @property
+    def level(self) -> float:
+        """Loudness (0..1) of what is coming out of the speakers right now."""
+        return self.meter.current()
 
     @property
     def speaking(self) -> bool:
@@ -151,6 +161,14 @@ class Speaker:
                 continue
             self._audio_q.put((gen, np.concatenate([smooth_edges(samples), _GAP])))
 
+    def _track_level(self, chunk: np.ndarray) -> None:
+        # Just written into the buffer: heard after the buffer ahead of it has played.
+        now = time.perf_counter()
+        start = max(now + float(self._stream.latency), self._heard_until)
+        seconds = len(chunk) / SAMPLE_RATE
+        self._heard_until = start + seconds
+        self.meter.push(rms_level(chunk), start, seconds)
+
     def _play_loop(self) -> None:
         while True:
             gen, samples = self._audio_q.get()
@@ -162,5 +180,7 @@ class Speaker:
             for start in range(0, len(samples), _CHUNK):
                 if not self._current(gen):
                     break  # interrupted: stop within ~50 ms
-                self._stream.write(samples[start : start + _CHUNK])
+                chunk = samples[start : start + _CHUNK]
+                self._stream.write(chunk)
+                self._track_level(chunk)
             self._done_one(gen)
