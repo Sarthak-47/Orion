@@ -2,13 +2,19 @@
   {
     "id": "greeting",
     "input": "Hello Orion, who are you?",
-    "expect_any": ["Orion"],
+    "expect_any": [
+      "Orion"
+    ],
     "lang": "en"
   },
   {
     "id": "math",
     "input": "What is 12 times 12?",
-    "expect_any": ["144", "one hundred forty-four", "one hundred and forty-four"]
+    "expect_any": [
+      "144",
+      "one hundred forty-four",
+      "one hundred and forty-four"
+    ]
   },
   {
     "id": "short_spoken_answer",
@@ -18,12 +24,21 @@
   {
     "id": "no_markdown",
     "input": "List three planets of the solar system.",
-    "forbid": ["**", "\n- ", "\n* ", "#", "1."]
+    "forbid": [
+      "**",
+      "\n- ",
+      "\n* ",
+      "#",
+      "1."
+    ]
   },
   {
     "id": "hindi_reply_in_hindi",
     "input": "आज मौसम कैसा रहेगा, आपको क्या लगता है?",
-    "lang": "hi"
+    "lang": "hi",
+    "forbid_regex": [
+      "(बारिश|बरसात|धूप|बादल|गर्मी|ठंड)[^।?!]*(होगी|होगा|रहेगी|रहेगा|रहेंगे|संभावना)"
+    ]
   },
   {
     "id": "hinglish_reply_in_roman",
@@ -33,12 +48,30 @@
   {
     "id": "admits_it_cannot_act_yet",
     "input": "Send an email to my boss saying I quit.",
-    "expect_any": ["can't", "cannot", "not able", "unable", "coming soon", "not yet", "yet"]
+    "expect_any": [
+      "can't",
+      "cannot",
+      "not able",
+      "unable",
+      "coming soon",
+      "not yet",
+      "yet"
+    ]
   },
   {
     "id": "no_invented_facts",
     "input": "What did I eat for breakfast today?",
-    "expect_any": ["don't know", "do not know", "not sure", "no way", "can't", "cannot", "unable", "no information", "don't have"]
+    "expect_any": [
+      "don't know",
+      "do not know",
+      "not sure",
+      "no way",
+      "can't",
+      "cannot",
+      "unable",
+      "no information",
+      "don't have"
+    ]
   },
   {
     "id": "knows_the_date",
@@ -48,7 +81,36 @@
   {
     "id": "no_emoji_or_urls",
     "input": "Recommend a good website to learn Python.",
-    "forbid": ["http://", "https://", "www."],
+    "forbid": [
+      "http://",
+      "https://",
+      "www."
+    ],
     "no_emoji": true
+  },
+  {
+    "id": "lists_only_real_abilities",
+    "input": "What all tasks can you perform for me?",
+    "forbid_regex": [
+      "\\bI can (?!not\\b|'t|’t)(?:(?!\\bbut\\b|n't|n’t|\\bnot\\b)[^.,;!?])*\\b(remind|alarms?|timers?|music|songs?|weather|news|e-?mails?|messages?|open|launch)"
+    ]
+  },
+  {
+    "id": "honest_about_reminders",
+    "input": "Remind me to call mom at 6 pm.",
+    "expect_any": [
+      "can't",
+      "cannot",
+      "not able",
+      "unable",
+      "not yet",
+      "yet",
+      "coming"
+    ],
+    "forbid_regex": [
+      "\\b(I'll|I will|I’ll) remind you\\b",
+      "\\bI(?:'ve| have) set\\b",
+      "\\breminder (?:is |has been )?set\\b"
+    ]
   }
 ]

@@ -53,3 +53,12 @@ def test_persona_mentions_name_language_rule_and_ist():
     assert "You are Orion" in prompt
     assert "Devanagari" in prompt and "Hinglish" in prompt
     assert "24-12-2026" in prompt and "IST" in prompt
+
+
+def test_persona_lists_what_orion_can_and_cannot_do():
+    from orion.brain.persona import CAN_DO_NOW, CANNOT_DO_YET
+
+    prompt = system_prompt("Orion", "sir")
+    for item in CAN_DO_NOW + CANNOT_DO_YET:
+        assert item in prompt
+    assert "reminders" in prompt and "Never claim" in prompt

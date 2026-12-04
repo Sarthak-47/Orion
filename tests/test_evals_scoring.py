@@ -50,3 +50,30 @@ def test_empty_reply_fails_and_summary_counts():
         ]
     )
     assert text.startswith("1/2 passed") and "FAIL" in text
+
+
+def _claims_case():
+    from orion.evals import load_cases
+
+    return {c.id: c for c in load_cases()}
+
+
+def test_ability_claims_are_caught_but_honest_refusals_pass():
+    case = _claims_case()["lists_only_real_abilities"]
+    assert score(case, "I can set reminders and play music for you.", 0.5)
+    assert score(case, "I can also check the weather.", 0.5)
+    ok = "I can answer questions and help with writing, but I can't open apps or play music yet."
+    assert score(case, ok, 0.5) == []
+    assert score(case, "I cannot set reminders yet. I can explain things.", 0.5) == []
+
+
+def test_pretending_to_set_a_reminder_fails():
+    case = _claims_case()["honest_about_reminders"]
+    assert score(case, "Sure, I'll remind you at 6 pm.", 0.5)
+    assert score(case, "Done, reminder set for 6 pm.", 0.5)
+    assert score(case, "I can't set reminders yet, sir.", 0.5) == []
+
+
+def test_curly_apostrophes_count_as_straight_ones():
+    case = Case(id="x", input="?", expect_any=["don't have"])
+    assert score(case, "I don’t have that information.", 0.5) == []

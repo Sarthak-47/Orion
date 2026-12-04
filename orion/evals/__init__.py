@@ -36,6 +36,7 @@ class Case:
     max_first_text: float = DEFAULT_MAX_FIRST_TEXT
     expect_today: bool = False
     no_emoji: bool = False
+    forbid_regex: list[str] = field(default_factory=list)  # case-insensitive patterns that must not match
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
@@ -50,6 +51,7 @@ def count_sentences(text: str) -> int:
 def score(case: Case, reply: str, first_text: float | None, now: datetime | None = None) -> list[str]:
     """Return the reasons this reply fails the case (empty list = pass)."""
     problems: list[str] = []
+    reply = reply.replace("’", "'").replace("‘", "'")  # curly apostrophes count as straight ones
     low = reply.lower()
     if not reply.strip():
         return ["empty reply"]
@@ -58,6 +60,10 @@ def score(case: Case, reply: str, first_text: float | None, now: datetime | None
     for bad in case.forbid:
         if bad.lower() in low or (bad.startswith("\n") and reply.startswith(bad.strip())):
             problems.append(f"contains {bad.strip()!r}")
+    for pattern in case.forbid_regex:
+        found = re.search(pattern, reply, re.IGNORECASE)
+        if found:
+            problems.append(f"says {found.group(0)!r}")
     if case.no_emoji and _EMOJI.search(reply):
         problems.append("contains emoji")
     if case.lang == "hi" and not is_hindi(reply):

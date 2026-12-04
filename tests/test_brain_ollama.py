@@ -32,6 +32,8 @@ def test_streams_chunks_and_sends_expected_payload():
     assert sent["think"] is False
     assert sent["keep_alive"] == "30m"
     assert sent["stream"] is True
+    # Every reply is capped, so a model stuck in a loop can't talk forever.
+    assert sent["options"]["num_predict"] == 600
 
 
 def test_warm_up_uses_same_context_as_requests():

@@ -46,7 +46,8 @@ def test_system_prompt_first_and_history_trimmed():
         conv.ask(f"q{i}")
     msgs = brain.seen[-1]
     assert msgs[0]["role"] == "system"
-    assert [m["content"] for m in msgs[1:]] == ["q2", "ok.", "q3", "ok.", "q4"]
+    assert [m["content"] for m in msgs[1:-1]] == ["q2", "ok.", "q3", "ok."]
+    assert msgs[-1]["content"].startswith("q4\n\n(Reply")  # the question plus its script reminder
 
 
 def test_cancel_stops_the_reply_early():
@@ -74,3 +75,13 @@ def test_speak_false_shows_the_reply_without_speaking():
     reply, _ = conv.ask("Quiet question", speak=False)
     assert reply == "Done, sir."
     assert voice.said == []
+
+
+def test_script_reminder_is_sent_but_not_stored_in_history():
+    brain = FakeBrain(["Theek hai, sir."])
+    conv = Conversation(brain=brain)
+    conv.ask("mujhe ek joke sunao")
+    assert "Roman letters only" in brain.seen[-1][-1]["content"]
+    assert conv.history[-2]["content"] == "mujhe ek joke sunao"
+    conv.ask("आज क्या तारीख है?")
+    assert "Devanagari" in brain.seen[-1][-1]["content"] and "Roman" not in brain.seen[-1][-1]["content"]

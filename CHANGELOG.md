@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — Honest about what ORION can do
+
+- ORION's instructions now list exactly what it **can do right now** and what it **can't do yet** (internet and live info, reminders, music, email, opening apps, memory across restarts). Asked "what can you do?", it no longer claims reminders, music or weather; asked for those, it says so in one sentence and offers what it can do. It also no longer guesses the weather.
+- **Replies are capped** (`max_reply_tokens = 600`, about 450 words): a model stuck repeating itself can't talk forever. Found when one test answer ran past 23,000 tokens.
+- Every question now carries a short reminder (language/script, keep it short, no emoji) that isn't saved in the history. Hinglish typed in Roman letters gets a Roman-letter reply, Hindi gets Devanagari, and answers stay short.
+- In Hindi, ORION says "सर", not "सिर" (which means "head").
+- Evals: 12 cases (new: only real abilities listed, honest about reminders; the Hindi weather case now fails on made-up forecasts). Curly apostrophes no longer cause false failures. 5 runs in a row: 12/12.
+
 ## 0.3.0 — Phase 1c: the orb
 
 - **The ORION orb:** a small always-on-top sphere of square pixel points (LED-matrix look) around a glowing core, in a deep, semi-transparent ice blue. Clicks pass through it, it has no taskbar button and never takes focus.

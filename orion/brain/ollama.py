@@ -21,7 +21,8 @@ class OllamaBrain:
         self._client = client or httpx.Client(base_url=cfg.base_url, timeout=httpx.Timeout(120.0, connect=5.0))
 
     def _options(self) -> dict:
-        return {"num_ctx": self.cfg.context_tokens}
+        # num_predict caps every reply, so a model stuck in a loop can never talk forever.
+        return {"num_ctx": self.cfg.context_tokens, "num_predict": self.cfg.max_reply_tokens}
 
     def _payload(self, messages: list[Message], stream: bool = True) -> dict:
         return {

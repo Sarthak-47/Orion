@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from orion.brain.base import Brain, Message
-from orion.brain.persona import system_prompt
+from orion.brain.persona import script_hint, system_prompt
 from orion.speech_text import SentenceStream, strip_thinking
 
 
@@ -47,7 +47,8 @@ class Conversation:
         return [
             {"role": "system", "content": system_prompt(self.name, self.user_title)},
             *recent,
-            {"role": "user", "content": user_text},
+            # The script reminder goes only to the brain; history keeps the plain question.
+            {"role": "user", "content": user_text + "\n\n" + script_hint(user_text)},
         ]
 
     def ask(
