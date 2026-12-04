@@ -64,7 +64,9 @@ def _foreground() -> tuple[int, int, str, str]:
 
 def _focused_is_password() -> bool:
     try:
-        import uiautomation as ua
+        from orion.uia import uia
+
+        ua = uia()
 
         with ua.UIAutomationInitializerInThread():
             control = ua.GetFocusedControl()
@@ -168,7 +170,7 @@ class Typist:
 
     def type_text(self, text: str, app: str = "") -> str:
         """Type text into the app in front (or into `app`, brought to the front first). Never presses Enter."""
-        if sys.platform != "win32":
+        if sys.platform != "win32" and self._send is _send_keys:
             return "Typing into apps only works on Windows."
         if not text:
             return "Nothing to type. Ask the user what to type."

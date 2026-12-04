@@ -70,7 +70,9 @@ def describe_window(hwnd: int, pid: int | None = None) -> Window:
 
 
 def uia_text(hwnd: int) -> str:
-    import uiautomation as ua
+    from orion.uia import uia
+
+    ua = uia()
 
     wanted = {
         ua.ControlType.TextControl,

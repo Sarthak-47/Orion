@@ -45,3 +45,5 @@ desktop.ini
 # Claude Code local settings
 .claude/settings.local.json
 output/
+# Log the uiautomation library writes into the working folder
+@AutomationLog.txt
