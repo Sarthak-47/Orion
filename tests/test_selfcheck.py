@@ -47,3 +47,16 @@ def test_repair_runs_only_failed_checks_and_survives_errors():
     fixed = repair_all(results, say=said.append)
     assert ran == ["B"] and fixed == ["B"]
     assert any("Could not fix C" in s for s in said)
+
+
+def test_internet_check_stays_offline_when_the_switch_is_off():
+    from orion.selfcheck import check_internet
+
+    result = check_internet(internet_on=False)[0]
+    assert result.status == Status.OK and "nothing was checked" in result.detail
+
+
+def test_gpu_warning_threshold_while_orion_runs():
+    low_but_normal = lambda: GpuMemory(1200, 8192, "GPU")  # noqa: E731  (ORION's own models use most of it)
+    assert check_gpu(low_but_normal, low_mb=700)[0].status == Status.OK
+    assert check_gpu(low_but_normal)[0].status == Status.WARN  # before ORION loads its models

@@ -34,6 +34,8 @@ class Tool:
     sensitive_args: frozenset[str] = frozenset()
     # Powerful abilities (file writing, shell, clicking in apps) start switched off.
     needs_enabling: bool = False
+    # Goes on the internet: refused while the internet switch is off (ORION asks you first).
+    needs_internet: bool = False
     # New tools can start in "pretend" mode: ORION says what it would do instead of doing it.
     dry_run: bool = False
     # (max calls, per seconds), e.g. (5, 3600) for "5 per hour".
@@ -105,6 +107,7 @@ class ToolRegistry:
         private_args: frozenset[str] = DEFAULT_PRIVATE_ARGS,
         sensitive_args: frozenset[str] = frozenset(),
         needs_enabling: bool = False,
+        needs_internet: bool = False,
         dry_run: bool = False,
         rate_limit: tuple[int, float] | None = None,
         guard: Guard | None = None,
@@ -124,6 +127,7 @@ class ToolRegistry:
                     private_args=private_args,
                     sensitive_args=sensitive_args,
                     needs_enabling=needs_enabling,
+                    needs_internet=needs_internet,
                     dry_run=dry_run,
                     rate_limit=rate_limit,
                     guard=guard,

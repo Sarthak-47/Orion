@@ -164,7 +164,7 @@ def test_folder_listing_hides_secrets(folders):
 @pytest.fixture
 def gate(folders, tmp_path):
     root, _ = folders
-    cfg = ToolsConfig(weather=False, read_folders=[str(root / "Documents"), str(root / "Downloads")])
+    cfg = ToolsConfig(read_folders=[str(root / "Documents"), str(root / "Downloads")])
     # Test folders live inside the project (.tmp), which ORION normally refuses to read.
     registry = build_registry(cfg, protected=[])
     return GatedTools(Gatekeeper(registry, AuditLog(tmp_path / "audit")))
@@ -217,6 +217,7 @@ def test_schemas_list_every_usable_tool_with_parameters(gate):
         "mute",
         "unmute",
         "read_screen",
+        "weather",
     }
     assert schemas["set_volume"]["parameters"]["properties"]["percent"]["type"] == "integer"
     assert schemas["calculate"]["parameters"]["required"] == ["expression"]
@@ -259,7 +260,7 @@ def test_pc_status_and_apps_return_text():
 def test_orion_never_reads_its_own_project_folder(tmp_path):
     from orion.paths import ROOT
 
-    registry = build_registry(ToolsConfig(weather=False, read_folders=[str(ROOT)]))
+    registry = build_registry(ToolsConfig(read_folders=[str(ROOT)]))
     gate = GatedTools(Gatekeeper(registry, AuditLog(tmp_path / "audit")))
     assert gate.run(ToolCall("read_file", {"path": str(ROOT / "README.md")}), reason="").startswith("BLOCKED")
 
@@ -279,10 +280,9 @@ def test_weather_only_for_a_city_the_user_named(gate):
     from orion.app import _ungrounded_place
 
     call = ToolCall("weather", {"city": "Mumbai"})
-    assert "never named 'Mumbai'" in _ungrounded_place(call, "How's the weather in my city?", "")
-    assert _ungrounded_place(call, "weather in mumbai please", "") == ""
-    assert _ungrounded_place(call, "how's the weather?", "Mumbai") == ""  # the home city
-    assert _ungrounded_place(ToolCall("calculate", {"expression": "1"}), "", "") == ""
+    assert "never named 'Mumbai'" in _ungrounded_place(call, "How's the weather in my city?")
+    assert _ungrounded_place(call, "weather in mumbai please") == ""
+    assert _ungrounded_place(ToolCall("calculate", {"expression": "1"}), "") == ""
 
 
 def test_made_up_arguments_get_a_correction_not_a_refusal(gate):
@@ -320,9 +320,8 @@ def test_only_relevant_tools_are_offered_when_a_selector_is_set(gate):
     names = lambda schemas: {s["function"]["name"] for s in schemas}  # noqa: E731
     assert names(gate.schemas("tell me a joke", "")) == set()  # small talk: no tools
     assert "pc_status" in names(gate.schemas("how's my battery?", ""))  # keyword router still counts
-    assert (
-        names(gate.schemas("and tomorrow?", "will it rain in Pune?")) == set()
-    )  # weather tool is off in this registry
+    # A follow-up ("and tomorrow?") keeps the tool the previous question needed.
+    assert names(gate.schemas("and tomorrow?", "will it rain in Pune?")) == {"weather"}
     assert {"read_file", "list_folder"} <= names(gate.schemas("what's in my downloads folder", ""))
     gate.selector = None
     assert len(names(gate.schemas("tell me a joke", ""))) > 5  # no selector: every tool

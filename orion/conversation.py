@@ -72,8 +72,6 @@ class Trace:
 class Conversation:
     brain: Brain
     voice: Voice | None = None
-    name: str = "Orion"
-    user_title: str = "sir"
     history_turns: int = 10
     history: list[Message] = field(default_factory=list)
     on_text: Callable[[str], None] = lambda _chunk: None
@@ -93,7 +91,7 @@ class Conversation:
         # Reminders go only to the brain; history keeps the plain question.
         reminders = (f"({tool_hint})\n" if tool_hint else "") + turn_hint(user_text)
         return [
-            {"role": "system", "content": system_prompt(self.name, self.user_title)},
+            {"role": "system", "content": system_prompt()},
             *recent,
             {"role": "user", "content": user_text + "\n\n" + reminders},
         ]
@@ -142,6 +140,7 @@ class Conversation:
         new_round = [False]
 
         def emit(text: str) -> None:
+            text = text.replace("*", "")  # markdown emphasis ("*Rage 2*") is never shown or spoken
             if not text:
                 return
             if new_round[0] and parts and not parts[-1][-1:].isspace() and not text[:1].isspace():

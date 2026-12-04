@@ -71,3 +71,8 @@ def test_forget_empties_the_vault(m):
 
 def test_luhn():
     assert luhn_ok("4111111111111111") and not luhn_ok("1234567890123456")
+
+
+@pytest.mark.parametrize("text", ["My number is 9876-543210", "call 987 654 3210", "it's 98-76-54-32-10"])
+def test_phone_numbers_with_dashes_or_spaces_anywhere_are_masked(m, text):
+    assert "[phone-1]" in m.mask(text)

@@ -6,7 +6,6 @@ python -m orion --mute     type, and read replies on screen only (no audio)
 python -m orion --voices   listen to the voices and pick one
 python -m orion --no-orb   voice mode without the orb window
 python -m orion --check    self-check: is everything working? (offers to fix it)
-python -m orion --setup    run the 30-second first-start setup again
 
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
@@ -37,6 +36,7 @@ from datetime import datetime  # noqa: E402
 from orion import __version__  # noqa: E402
 from orion.app import OrionApp  # noqa: E402
 from orion.brain.ollama import BrainError  # noqa: E402
+from orion.brain.persona import NAME  # noqa: E402
 from orion.config import Config, load_config  # noqa: E402
 from orion.conversation import Timing  # noqa: E402
 from orion.hotkeys import GlobalHotkeys, parse_hotkey  # noqa: E402
@@ -82,7 +82,7 @@ def text_loop(app: OrionApp) -> None:
             break
         if not line:
             break
-        print(f"{app.conv.name}: ", end="", flush=True)
+        print(f"{NAME}: ", end="", flush=True)
         result = app.ask(line)
         print()
         if result is None:
@@ -111,7 +111,7 @@ def _self_check_in_background(app: OrionApp, cfg: Config, show) -> None:
             from orion.selfcheck import report, run_checks, spoken_summary
 
             show.note("running a self-check", 30.0)
-            results = run_checks(cfg, orion_running=True)
+            results = run_checks(cfg, orion_running=True, internet_on=app.internet)
             print(f"\n  [Self-check]\n{report(results)}")
             show.note("self-check done", 3.0)
             app.say(spoken_summary(results))
@@ -171,6 +171,7 @@ def voice_loop(
     speaker = app.speaker
     # While a tool runs, the orb's pill says what ORION is doing ("checking the weather").
     app.tools.on_activity = lambda activity: show.note(activity, 4.0)
+    app.on_note = lambda note: show.note(note, 4.0)  # internet on/off, "may I go online?"
     show.set(Look.THINKING)
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)
@@ -242,7 +243,7 @@ def voice_loop(
 
     def reply(text: str, at: float, speak: bool = True) -> None:
         show.set(Look.THINKING)
-        print(f"{app.conv.name}: ", end="", flush=True)
+        print(f"{NAME}: ", end="", flush=True)
         result = app.ask(text, turn_ended_at=at, cancelled=lambda: interrupt.is_set() or quit_now.is_set(), speak=speak)
         print()
         show.set(Look.IDLE)
@@ -341,20 +342,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--voices", action="store_true", help="listen to the voices and pick one")
     parser.add_argument("--no-orb", action="store_true", help="voice mode without the orb window")
     parser.add_argument("--check", action="store_true", help="self-check: is everything working? (and fix it)")
-    parser.add_argument("--setup", action="store_true", help="run the first-start setup again")
     args = parser.parse_args(argv)
 
     cfg = load_config()
     print(f"ORION {__version__}")
-    from orion.setup_wizard import main as setup
-    from orion.setup_wizard import needs_setup
-
-    if args.setup:
-        setup(cfg)
-        return 0
-    # First start in a terminal: a 30-second setup (skipped when there's no one to answer it).
-    if needs_setup() and sys.stdin.isatty() and not (args.check or args.voices):
-        cfg = setup(cfg)
     if args.check:
         from orion.selfcheck import main as self_check
 

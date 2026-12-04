@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol
 
+from orion.internet import INTERNET_OFF
 from orion.safety.audit import AuditLog, redact_args
 from orion.safety.limits import RateLimiter
 from orion.safety.tiers import Level, Tier, Verdict
@@ -72,12 +73,15 @@ class Gatekeeper:
         confirmer: Confirmer = deny_all,
         limiter: RateLimiter | None = None,
         enabled_abilities: set[str] | None = None,
+        internet_allowed: Callable[[], bool] = lambda: False,
     ) -> None:
         self.registry = registry
         self.audit = audit
         self.confirmer = confirmer
         self.limiter = limiter or RateLimiter()
         self.enabled_abilities = set(enabled_abilities or ())
+        # The internet switch (plus a one-request "yes"). Off unless the app says otherwise.
+        self.internet_allowed = internet_allowed
         self._halted = threading.Event()
 
     # -- kill switch -------------------------------------------------------
@@ -108,6 +112,8 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is something ORION never does; please do it yourself.")
         if tool.needs_enabling and tool.name not in self.enabled_abilities:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
+        if tool.needs_internet and not self.internet_allowed():
+            return Verdict.block(f"{INTERNET_OFF}: {tool.name} needs it and you haven't allowed it.")
         unexpected = set(request.args) - set(tool.params)
         if unexpected:
             return Verdict.block(f"Unexpected argument(s) for {tool.name}: {sorted(unexpected)}.")

@@ -237,3 +237,9 @@ def test_english_reminder_is_sent_but_not_stored_in_history():
     conv.ask("tell me a joke")
     assert "Reply in English" in brain.seen[-1][-1]["content"]
     assert conv.history[-2]["content"] == "tell me a joke"
+
+
+def test_markdown_asterisks_are_never_shown_or_spoken():
+    voice = FakeVoice()
+    reply, _ = Conversation(brain=FakeBrain(["*Rage 2* is ", "a **great** game."]), voice=voice).ask("Rage 2?")
+    assert reply == "Rage 2 is a great game." and "*" not in "".join(voice.said)

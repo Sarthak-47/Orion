@@ -17,7 +17,8 @@ _CARD = re.compile(r"(?<![\d-])(?:\d[ -]?){12,18}\d(?![\d-])")
 _AADHAAR = re.compile(r"(?<!\d)(?<!\d[ -])[2-9]\d{3}[ -]\d{4}[ -]\d{4}(?!\d)(?![ -]\d)")
 _AADHAAR_PLAIN = re.compile(r"(?i)(aadha+r|आधार)\D{0,25}?(?<!\d)([2-9]\d{11})(?!\d)")
 _PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
-_PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\d)")
+# Indian mobile numbers, with spaces or dashes anywhere ("98765 43210", "9876-543210", "987 654 3210").
+_PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?![\d-])")
 _OTP = re.compile(
     r"(?i)(otp|one[ -]time (?:password|code)|verification code|security code|login code|code is|pin is|"
     r"ओटीपी|सत्यापन कोड)\D{0,20}?(?<!\d)(\d{4,8})(?!\d)"

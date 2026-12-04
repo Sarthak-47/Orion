@@ -11,7 +11,7 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 1c: the orb.** A small always-on-top pixel orb shows what ORION is doing (listening, thinking, speaking, Quiet mode) and reacts to your voice and ORION's; clicks pass through it. Ctrl+Alt+J opens a box to type instead of speaking.
 - ✅ **Phase 2a: first tools.** Battery and PC status, open apps, an exact calculator, weather for any city, and reading files in Documents / Downloads / Desktop. Secrets (.env, .ssh, keys, browser logins) are always blocked, and every tool call goes through the gatekeeper.
 - ✅ **Phase 2b: instant commands, masking, screen.** "Turn it up a bit" or "mute" runs instantly without the brain; phone, card, OTP, Aadhaar and PAN numbers are hidden from the brain; Ctrl+Alt+W or "what's on my screen?" reads the window in front. ORION is now English-only.
-- ✅ **Phase 2c: self-check, power modes, "What ORION sees", setup.** `--check` / Ctrl+Alt+F11 checks everything and offers fixes; speech recognition moves to the CPU when GPU memory is low, a game runs, or on battery; Ctrl+Alt+F12 shows exactly what the brain got; a 30-second first-run setup (your answers stay on this PC).
+- ✅ **Phase 2c: self-check, power modes, "What ORION sees", internet switch.** `--check` / Ctrl+Alt+F11 checks everything and offers fixes; speech recognition moves to the CPU when GPU memory is low, a game runs, or on battery; Ctrl+Alt+F12 shows exactly what the brain got; an internet switch: off to begin with, ORION asks before going online, and "turn on the internet" / "go offline" flips it.
 - Next: **Phase 3**, local actions (apps, media, reminders, documents), speaker verification, tray and status capsule.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
@@ -51,10 +51,11 @@ The first run downloads the models (about 7 GB) into `models/`.
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
 | `python -m orion --check` | Self-check: is everything working? Offers to fix what it can. |
-| `python -m orion --setup` | Run the 30-second first-start setup again. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's voice. |
 
-Shared defaults (model, talk key, shortcuts) are in [config/orion.toml](config/orion.toml). Your own choices from setup and `--voices` go to `data/settings.toml`, which stays on your PC and is never committed.
+Shared defaults (model, talk key, shortcuts) are in [config/orion.toml](config/orion.toml). Your own choices (the internet switch, `--voices`) go to `data/settings.toml`, which stays on your PC and is never committed.
+
+**Internet:** off to begin with. When a task needs it, ORION asks first (your "yes" covers that request only). Say "turn on the internet" or "go offline" to switch it; it stays that way until you change it.
 
 ## Development
 

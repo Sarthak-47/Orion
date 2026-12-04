@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 — Internet switch; fixed name, title and orb; your test fixes
+
+- **Internet switch (off to begin with).** While it is off, any task that needs the internet (today: weather) makes ORION ask "That needs the internet, sir. Shall I go online for it?". Your "yes" covers that one request only; "no" keeps it offline. Say or type "turn on the internet" / "go online" or "turn off the internet" / "go offline" to flip it, and "is the internet on?" to ask. The choice is saved (data/settings.toml) and stays until you change it.
+- **Only your words can flip it.** The switch is matched by fixed patterns on what you say; the brain has no tool for it, so nothing it reads can turn the internet on. The gatekeeper refuses internet tools while it is off. Every change is spoken, shown on the orb's pill and written to the audit log. (Once speaker verification arrives in Phase 3, only your voice will be able to turn it on.)
+- **No setup questions.** The first-run wizard is gone. ORION is always "Orion", always calls you "sir", and the orb always sits in the bottom-right corner. No city is stored: say the city when you ask about the weather.
+- The self-check respects the switch: while the internet is off it doesn't go online either.
+- Fixes from your test run: phone numbers written with dashes or spaces anywhere ("9876-543210") are now masked; markdown asterisks ("\*Rage 2\*") are stripped; replies no longer end with "Is there anything else I can help with?"; the in-app GPU check no longer warns about the memory ORION itself is using.
+
 ## 0.6.0 — Phase 2c: self-check, low-memory and battery modes, "What ORION sees", setup
 
 - **Self-check and repair:** `python -m orion --check` or **Ctrl+Alt+F11** checks the brain and its model, the voice, speech and meaning models (including the CPU backup), microphone, speakers, GPU memory, free space on the project drive and C:, and the weather service. Each problem comes with a plain fix; missing models and the brain can be fixed by ORION itself (it offers to).

@@ -11,12 +11,6 @@ from orion.paths import CONFIG, DATA
 
 
 @dataclass
-class AssistantConfig:
-    name: str = "Orion"
-    user_title: str = "sir"
-
-
-@dataclass
 class BrainConfig:
     model: str = "qwen3:8b"
     host: str = "127.0.0.1"
@@ -45,7 +39,7 @@ class SttConfig:
 @dataclass
 class TtsConfig:
     voice_en: str = "bf_emma"
-    voice_hi: str = "hf_beta"
+    voice_hi: str = "hf_beta"  # unused while ORION is English-only
     speed: float = 0.95
 
 
@@ -63,8 +57,7 @@ class InputConfig:
 @dataclass
 class UiConfig:
     orb: bool = True
-    orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it
-    orb_corner: str = "bottom-right"  # bottom-right, bottom-left, top-right, top-left
+    orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it (always bottom-right)
 
 
 @dataclass
@@ -75,15 +68,15 @@ class PowerConfig:
 
 @dataclass
 class ToolsConfig:
-    fast_path: bool = True  # common commands ("volume badha do") run instantly without the brain
-    weather: bool = True  # uses Open-Meteo over the internet (free, no key)
-    home_city: str = ""  # empty: ORION asks which city
+    fast_path: bool = True  # common commands ("turn it up a bit") run instantly without the brain
+    # Internet switch. Off: ORION asks before any task that needs the internet. Changed only by
+    # your command ("turn on the internet" / "go offline"); the choice is saved in data/settings.toml.
+    internet: bool = False
     read_folders: list[str] = field(default_factory=list)  # empty: Documents, Downloads, Desktop
 
 
 @dataclass
 class Config:
-    assistant: AssistantConfig = field(default_factory=AssistantConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     stt: SttConfig = field(default_factory=SttConfig)
     tts: TtsConfig = field(default_factory=TtsConfig)

@@ -13,7 +13,7 @@ from typing import Any
 
 from orion.config import USER_SETTINGS, Config, _fill
 
-HEADER = "# Your own ORION settings (written by setup and --voices). Not shared: this file is git-ignored.\n"
+HEADER = "# Your own ORION settings (the internet switch, --voices). Not shared: this file is git-ignored.\n"
 
 
 def _value(v: Any) -> str:

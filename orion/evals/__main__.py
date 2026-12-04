@@ -35,7 +35,10 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     cfg = load_config()
     server, brain = start_brain(cfg)
-    gatekeeper = Gatekeeper(build_registry(cfg.tools), AuditLog(LOGS / "evals" / "audit"))
+    # The evals test the weather tool, so they run with the internet allowed.
+    gatekeeper = Gatekeeper(
+        build_registry(cfg.tools), AuditLog(LOGS / "evals" / "audit"), internet_allowed=lambda: True
+    )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder
     from orion.tools.selector import ToolSelector
@@ -49,8 +52,6 @@ def main() -> int:
             tools.selector = selector
             conv = Conversation(
                 brain=brain,
-                name=cfg.assistant.name,
-                user_title=cfg.assistant.user_title,
                 tools=tools,
                 mask=tools.masker.mask,  # same masking as the app
             )

@@ -36,7 +36,8 @@ class Check:
 
 
 LOW_DISK_GB = 5.0
-LOW_VRAM_MB = 1500
+LOW_VRAM_MB = 1500  # ORION not running: it needs about this much free to load its speech model
+_RUNNING_LOW_VRAM_MB = 700  # ORION running: same point where it moves speech to the CPU (orion.resources)
 
 
 def _files_ok(folder: Path, specs) -> list[str]:
@@ -212,7 +213,9 @@ def check_audio() -> list[Check]:
     return out
 
 
-def check_gpu(gpu_memory=None) -> list[Check]:
+def check_gpu(gpu_memory=None, low_mb: int = LOW_VRAM_MB) -> list[Check]:
+    """While ORION runs, its own brain and speech models use ~6.5 GB, so only warn at the point where
+    ORION would itself move speech recognition to the CPU (low_mb from orion.resources)."""
     from orion.resources import gpu_memory as query
 
     gpu = (gpu_memory or query)()
@@ -225,7 +228,7 @@ def check_gpu(gpu_memory=None) -> list[Check]:
                 "ORION still works, with speech recognition on the CPU (slower).",
             )
         ]
-    status = Status.OK if gpu.free_mb >= LOW_VRAM_MB else Status.WARN
+    status = Status.OK if gpu.free_mb >= low_mb else Status.WARN
     fix = "" if status == Status.OK else "Close games or GPU-heavy apps; ORION moves speech recognition to the CPU."
     return [
         Check("GPU memory", status, f"{gpu.name}: {gpu.free_mb / 1024:.1f} of {gpu.total_mb / 1024:.1f} GB free.", fix)
@@ -258,20 +261,21 @@ def check_disks(paths: dict[str, Path] | None = None) -> list[Check]:
     return out
 
 
-def check_internet(cfg: Config) -> list[Check]:
-    if not cfg.tools.weather:
-        return [Check("Internet (weather)", Status.OK, "Weather is switched off, so no internet is needed.")]
+def check_internet(internet_on: bool) -> list[Check]:
+    """Respects the internet switch: while it is off, the self-check doesn't go online either."""
+    if not internet_on:
+        return [Check("Internet", Status.OK, "Switched off: ORION asks before going online (nothing was checked).")]
     import httpx
 
     from orion.tools.weather import GEOCODE_URL
 
     try:
         httpx.get(GEOCODE_URL, params={"name": "Delhi", "count": 1}, timeout=5).raise_for_status()
-        return [Check("Internet (weather)", Status.OK, "The weather service is reachable.")]
+        return [Check("Internet", Status.OK, "Switched on, and the weather service is reachable.")]
     except httpx.HTTPError:
         return [
             Check(
-                "Internet (weather)",
+                "Internet",
                 Status.WARN,
                 "The weather service can't be reached.",
                 "Check the internet connection; everything else works offline.",
@@ -279,15 +283,18 @@ def check_internet(cfg: Config) -> list[Check]:
         ]
 
 
-def run_checks(cfg: Config, orion_running: bool = False, skip_audio: bool = False) -> list[Check]:
+def run_checks(
+    cfg: Config, orion_running: bool = False, skip_audio: bool = False, internet_on: bool | None = None
+) -> list[Check]:
+    internet_on = cfg.tools.internet if internet_on is None else internet_on
     results: list[Check] = []
     for group in (
         lambda: check_brain(cfg, orion_running),
         lambda: check_models(cfg),
         (lambda: []) if skip_audio else check_audio,
-        check_gpu,
+        lambda: check_gpu(low_mb=_RUNNING_LOW_VRAM_MB if orion_running else LOW_VRAM_MB),
         check_disks,
-        lambda: check_internet(cfg),
+        lambda: check_internet(internet_on),
     ):
         try:
             results += group()

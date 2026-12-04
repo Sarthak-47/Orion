@@ -68,18 +68,17 @@ class OrbWidget(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFixedSize(cfg.orb_size, cfg.orb_size + _PILL_H)
         self._font = _mono_font(max(10, round(cfg.orb_size / 16)))
-        self._place(cfg.orb_corner)
+        self._place()
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._tick)
         self._tick()
 
-    def _place(self, corner: str) -> None:
+    def _place(self) -> None:
+        """Always the bottom-right corner, just above the taskbar."""
         screen = QGuiApplication.primaryScreen().availableGeometry()
         w, h = self.width(), self.height()
-        x = screen.left() + _MARGIN if "left" in corner else screen.right() - w - _MARGIN
-        y = screen.top() + _MARGIN if "top" in corner else screen.bottom() - h - _MARGIN
-        self.move(x, y)
+        self.move(screen.right() - w - _MARGIN, screen.bottom() - h - _MARGIN)
 
     def _tick(self) -> None:
         now = time.perf_counter()

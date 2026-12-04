@@ -52,17 +52,15 @@ def describe(code: int | None) -> str:
 
 
 class WeatherService:
-    def __init__(self, home_city: str = "", client: httpx.Client | None = None) -> None:
-        self.home_city = home_city.strip()
+    def __init__(self, client: httpx.Client | None = None) -> None:
         self._client = client or httpx.Client(timeout=httpx.Timeout(8.0, connect=5.0))
 
     def weather(self, city: str = "") -> str:
         """Current weather and today's and tomorrow's forecast for a city."""
         city = (city or "").strip()
         if city.lower() in _PLACEHOLDERS:
-            city = self.home_city
-        if not city:
-            return "No city given and no home city is set. Ask the user which city they mean."
+            # No city is stored on purpose: ORION asks each time unless you named one.
+            return "No city given. Ask the user which city they mean."
         try:
             place = self._find(city)
             if place is None:

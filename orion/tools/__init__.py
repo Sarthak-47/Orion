@@ -40,26 +40,18 @@ def build_registry(
         param_docs={"expression": "A maths expression using numbers, + - * / ^ % and sqrt(), e.g. '0.18*2450'."},
     )(calculate)
 
-    if cfg.weather:
-        service = WeatherService(cfg.home_city)
-        registry.tool(
-            Tier.READ,
-            name="weather",
-            description=(
-                "Current weather and today's and tomorrow's forecast for a city. Use it for every weather question "
-                "in any language (weather, rain, temperature, mausam, मौसम, barish, बारिश); never guess the weather."
-                + (
-                    ""
-                    if cfg.home_city
-                    else " If the user named no city, don't call it: just ask which city (any city works)."
-                )
-            ),
-            activity="checking the weather",
-            param_docs={
-                "city": "City name, e.g. 'Pune' or 'Delhi'."
-                + (f" Leave empty for {cfg.home_city}." if cfg.home_city else "")
-            },
-        )(service.weather)
+    # Weather goes online: while the internet switch is off, the gatekeeper refuses it and ORION asks you.
+    registry.tool(
+        Tier.READ,
+        name="weather",
+        description=(
+            "Current weather and today's and tomorrow's forecast for a city. Use it for every weather question; "
+            "never guess the weather. If the user named no city, don't call it: just ask which city."
+        ),
+        activity="checking the weather",
+        needs_internet=True,
+        param_docs={"city": "City name, e.g. 'Pune' or 'Delhi'."},
+    )(WeatherService().weather)
 
     folders = [Path(f).expanduser() for f in cfg.read_folders] or default_folders()
     reader = FileReader(folders, protected=[ROOT, DATA, LOGS, MODELS, CONFIG] if protected is None else protected)
