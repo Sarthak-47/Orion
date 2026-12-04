@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0 — Phase 3c: tray, capsule, cursor mode, ask about an area
+
+- **Tray icon** (next to the clock): a left click opens the ORION panel (internet, Quiet mode, voice ID, where speech recognition runs, last reply speed, waiting reminders, routines). The menu toggles the orb, cursor mode, Quiet mode and the internet, and opens "What ORION sees", the self-check and the documents folder, or quits.
+- **Status capsule:** a dark glass pill slides down from the top of the screen during a conversation: what ORION is doing (with the tool's icon), what you said, and the reply as it streams; it folds back up a few seconds after. Click-through.
+- **Tool icons** on the capsule and the orb's pill (🌦 weather, ⏰ reminders, 🔎 searching, ⌨ typing, 📝 documents, ...).
+- **Cursor mode:** the orb shrinks and rides along with your mouse pointer (tray menu, or `cursor_mode = true`). It never blocks a click.
+- **Show/hide the orb: Ctrl+Alt+B** (ORION keeps listening).
+- **Ask about an area: Ctrl+Alt+P**: drag a box on screen; ORION reads the text in it (Windows OCR) and attaches it to your next question as untrusted content. Pictures without text can't be understood yet (no vision model).
+- **Hidden from screen capture:** the orb, capsule, type box and panels are left out of screenshots, recordings and screen shares (`hide_from_capture`).
+- **Single instance:** starting ORION twice says it's already running instead of fighting over the microphone and hotkeys.
+- The uiautomation library's log now goes to logs/ (it used to drop @AutomationLog.txt in the project root).
+
 ## 0.8.0 — Phase 3b: typing, websites and searches, repeating reminders, routines, documents
 
 - **Typing into apps:** "open Notepad and type: buy milk". Never into terminals (typed text could run as a command), password boxes or ORION's own windows; Enter is never pressed on its own (line breaks are Shift+Enter, so nothing is sent or submitted). With an app named, typing only starts once that app is really in front.

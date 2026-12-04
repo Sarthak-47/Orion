@@ -14,7 +14,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 2c: self-check, power modes, "What ORION sees", internet switch.** `--check` / Ctrl+Alt+F11 checks everything and offers fixes; speech recognition moves to the CPU when GPU memory is low, a game runs, or on battery; Ctrl+Alt+F12 shows exactly what the brain got; an internet switch: off to begin with, ORION asks before going online, and "turn on the internet" / "go offline" flips it.
 - ✅ **Phase 3a: your voice, apps, media, reminders.** After `python -m orion --enroll`, only your voice can make ORION act or go online. "Open Spotify", "close Chrome", "pause", "next song", "set a timer for 10 minutes", "remind me to call mom at 6 pm".
 - ✅ **Phase 3b: typing, websites, routines, documents.** "Type 'buy milk' into Notepad", "search YouTube for ...", "remind me every weekday at 9", routines like "study mode", and "make a PowerPoint on black holes" (saved in `output\`).
-- Next: **Phase 3c**, tray and panel, cursor mode, status capsule, show/hide shortcut, ask about an area, hidden from screen capture.
+- ✅ **Phase 3c: tray, capsule, cursor mode, ask about an area.** Tray icon and panel, a status capsule at the top of the screen, the orb riding along with your mouse, Ctrl+Alt+B to show/hide it, Ctrl+Alt+P to ask about a box you drag on screen; ORION's windows are hidden from screenshots.
+- Next: **Phase 4**, mail and calendar (fake inbox first, then Gmail read-only).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -48,7 +49,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |

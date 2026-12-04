@@ -63,6 +63,11 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "Use search or open_website for this (they open it in the browser).",
     ),
     (
+        re.compile(r"\b(volume|muted|how loud|sound level)\b", re.IGNORECASE),
+        "For the current volume call volume_status; to change it use volume_up, volume_down, set_volume, mute "
+        "or unmute.",
+    ),
+    (
         re.compile(r"\broutines?\b", re.IGNORECASE),
         "Use save_routine, run_routine, list_routines or delete_routine for this.",
     ),
@@ -84,7 +89,8 @@ PROMISE = re.compile(
 _TOOL_NAMES = re.compile(
     r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen|set_reminder|set_timer"
     r"|list_reminders|cancel_reminder|open_app|close_app|switch_to_app|play_pause|next_track|previous_track"
-    r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document)\b"
+    r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document"
+    r"|volume_status|volume_up|volume_down|set_volume|mute|unmute)\b"
 )
 
 
@@ -106,7 +112,17 @@ CLAIM = re.compile(
 # so the conversation holds back any answer until it has run. Action tools (apps, reminders, media)
 # aren't in this list: "I can't do that yet" is a fine answer without them.
 FACT_TOOLS = frozenset(
-    {"weather", "pc_status", "running_apps", "read_file", "list_folder", "calculate", "read_screen", "list_reminders"}
+    {
+        "weather",
+        "pc_status",
+        "running_apps",
+        "read_file",
+        "list_folder",
+        "calculate",
+        "read_screen",
+        "list_reminders",
+        "volume_status",
+    }
 )
 
 

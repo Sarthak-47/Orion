@@ -75,3 +75,9 @@ def test_offers_and_small_talk_are_not_claims(text):
     from orion.tools.router import CLAIM
 
     assert not CLAIM.search(text)
+
+
+def test_volume_questions_must_be_looked_up():
+    from orion.tools.router import needs_lookup
+
+    assert needs_lookup("What is the volume at right now?", ALL | {"volume_status"})

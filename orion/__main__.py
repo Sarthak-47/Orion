@@ -14,6 +14,8 @@ In voice mode (from anywhere, Ctrl+C is left free for copying):
     Ctrl+Alt+W    "what's on my screen?"
     Ctrl+Alt+F11  self-check (also: python -m orion --check)
     Ctrl+Alt+F12  "What ORION sees": what the brain got for the last question (with the orb)
+    Ctrl+Alt+B    show or hide the orb (ORION keeps listening)
+    Ctrl+Alt+P    drag a box on screen, then ask about it
     Ctrl+Alt+Z    Quiet mode on/off (ORION stops talking and ignores the talk key)
     Ctrl+Alt+K    kill switch: stop everything and quit
 (Shortcuts can be changed in config/orion.toml.)
@@ -28,6 +30,7 @@ setup_local_env()
 
 import argparse  # noqa: E402
 import csv  # noqa: E402
+import os  # noqa: E402
 import queue  # noqa: E402
 import sys  # noqa: E402
 import threading  # noqa: E402
@@ -171,11 +174,22 @@ def voice_loop(
     show = presence or _NoPresence()
     speaker = app.speaker
     # While a tool runs, the orb's pill says what ORION is doing ("checking the weather").
-    app.tools.on_activity = lambda activity: show.note(activity, 4.0)
-    app.on_note = lambda note: show.note(note, 4.0)  # internet on/off, "may I go online?"
+    from orion.ui.capsule_model import CapsuleModel, with_icon
+
+    capsule: CapsuleModel = ui.capsule_model if ui is not None else CapsuleModel()
+
+    def activity(what: str) -> None:
+        show.note(with_icon(what), 4.0)  # the orb's pill
+        capsule.set_activity(what)  # the capsule at the top of the screen
+
+    app.tools.on_activity = activity
+    app.on_note = activity  # internet on/off, "may I go online?", reminders
+    printing = app.conv.on_text
+    app.conv.on_text = lambda chunk: (printing(chunk), capsule.add_reply(chunk))
     show.set(Look.THINKING)
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)
+    app.speech_device = f"GPU ({cfg.stt.model})" if transcriber.device != "cpu" else f"CPU ({cfg.stt.cpu_model})"
     recorder = recorder or Recorder()
 
     # Low GPU memory, a game, or battery: speech recognition moves to the CPU (and back when it can).
@@ -185,6 +199,9 @@ def voice_loop(
         if presence is not None:
             presence.low_power = plan.slow_animation
         if transcriber.use_cpu(plan.speech_on_cpu):
+            app.speech_device = (
+                f"CPU ({cfg.stt.cpu_model}): {plan.reason}" if plan.speech_on_cpu else f"GPU ({cfg.stt.model})"
+            )
             where = "CPU" if plan.speech_on_cpu else "GPU"
             print(f"\n  [Speech recognition moved to the {where}: {plan.reason}]")
             show.note(f"speech on {where.lower()}: {plan.reason}", 4.0)
@@ -235,6 +252,8 @@ def voice_loop(
         type_key = parse_hotkey(cfg.input.type_hotkey)
         hotkeys[type_key] = ui.open_type_box
         hotkeys[parse_hotkey(cfg.input.debug_hotkey)] = ui.toggle_debug
+        hotkeys[parse_hotkey(cfg.input.toggle_hotkey)] = ui.toggle_orb
+        hotkeys[parse_hotkey(cfg.input.area_hotkey)] = ui.open_area_picker
     screen_key = parse_hotkey(cfg.input.screen_hotkey)
     hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
     hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
@@ -303,10 +322,12 @@ def voice_loop(
                 interrupt.clear()
                 stt_s = None
                 print(f"You (typed): {value}")
+                capsule.new_turn(value)
                 reply(value, time.perf_counter(), speak=not app.quiet)
                 continue
             if kind == "start":
                 recorder.start()
+                capsule.new_turn("")
                 show.set(Look.LISTENING)
                 print("  [listening ...]", end="\r", flush=True)
                 continue
@@ -336,6 +357,7 @@ def voice_loop(
             verified = True if verdict is None else verdict.verified
             note = "" if verified else ", not your voice: can chat, can't act"
             print(f"You ({heard.language}{note}): {heard.text}")
+            capsule.new_turn(heard.text)
             if not verified:
                 show.note("voice not recognised", 3.0)
             reply(heard.text, value, verified=verified)
@@ -350,6 +372,7 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     from orion.audio.stt import Recorder
     from orion.ui.orb import OrbUi
     from orion.ui.presence import Presence
+    from orion.ui.tray import TrayActions
 
     speaker = app.speaker
     recorder = Recorder()
@@ -361,12 +384,46 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     )
     events: queue.Queue = queue.Queue()
     quit_now = threading.Event()
+    holder: dict = {}
+
+    def quit_orion() -> None:
+        app.kill()
+        quit_now.set()
+        holder["ui"].quit()
+
+    def open_output() -> None:
+        from orion.paths import OUTPUT
+
+        OUTPUT.mkdir(parents=True, exist_ok=True)
+        os.startfile(OUTPUT)  # noqa: S606 (ORION's own output folder)
+
+    tray = TrayActions(
+        status=app.status_text,
+        toggle_orb=lambda: holder["ui"].toggle_orb(),
+        toggle_quiet=app.toggle_quiet,
+        # The tray needs someone at the mouse, so it counts as the owner (like typing).
+        toggle_internet=lambda: app.set_internet(not app.internet),
+        toggle_cursor_mode=lambda: holder["ui"].toggle_cursor_mode(),
+        self_check=lambda: _self_check_in_background(app, cfg, presence),
+        show_debug=lambda: holder["ui"].toggle_debug(),
+        open_output=open_output,
+        quit=quit_orion,
+        states={
+            "quiet": lambda: app.quiet,
+            "internet": lambda: app.internet,
+            "orb": lambda: holder["ui"].orb_visible,
+            "cursor": lambda: holder["ui"].cursor_mode,
+        },
+    )
     ui = OrbUi(
         cfg.ui,
         presence,
         on_typed=lambda text: events.put(("typed", text)),
         latest_trace=lambda: app.conv.last_trace,
+        tray=tray,
+        on_area=app.set_area,
     )
+    holder["ui"] = ui
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=presence, ui=ui, events=events))
     finally:
@@ -409,6 +466,12 @@ def main(argv: list[str] | None = None) -> int:
             print("\nNo change.")
         return 0
 
+    from orion.ui.winutil import SingleInstance
+
+    lock = SingleInstance()
+    if lock.already_running:
+        print("ORION is already running (look for the orb). Quit that one first with Ctrl+Alt+K.")
+        return 1
     app: OrionApp | None = None
     speaker = None
     try:
@@ -436,6 +499,7 @@ def main(argv: list[str] | None = None) -> int:
             app.shutdown()
         elif speaker is not None:
             speaker.close()
+        lock.release()
         print("\nORION stopped.")
     return 0
 

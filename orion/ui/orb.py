@@ -14,15 +14,22 @@ import time
 from collections.abc import Callable
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QPainter, QPen, QRadialGradient
+from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QGuiApplication, QPainter, QPen, QRadialGradient
 from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
 from orion.config import UiConfig
+from orion.ui.area import AreaPicker, read_area
+from orion.ui.capsule import Capsule
+from orion.ui.capsule_model import CapsuleModel
 from orion.ui.debug_panel import DebugPanel
 from orion.ui.orb_math import OrbAnimator
 from orion.ui.presence import Look, Presence
+from orion.ui.tray import Tray, TrayActions
+from orion.ui.winutil import hide_from_capture
 
 _MARGIN = 16
+CURSOR_SIZE = 84  # the orb in cursor mode (pixels)
+CURSOR_OFFSET = 18  # below and to the right of the pointer, so it never covers what you point at
 _RING_ROOM = 1.75  # the orb area is this many orb radii from centre to edge, so rings fit
 _PILL_H = 34  # room under the orb for the status pill
 _SHADOW = QColor(0, 0, 0)
@@ -66,6 +73,8 @@ class OrbWidget(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self._cfg = cfg
+        self.cursor_mode = False
         self.setFixedSize(cfg.orb_size, cfg.orb_size + _PILL_H)
         self._font = _mono_font(max(10, round(cfg.orb_size / 16)))
         self._place()
@@ -80,8 +89,28 @@ class OrbWidget(QWidget):
         w, h = self.width(), self.height()
         self.move(screen.right() - w - _MARGIN, screen.bottom() - h - _MARGIN)
 
+    def set_cursor_mode(self, on: bool) -> None:
+        """Cursor mode: a small orb that rides along with the mouse pointer (clicks still pass through)."""
+        self.cursor_mode = on
+        if on:
+            self.setFixedSize(CURSOR_SIZE, CURSOR_SIZE)
+            self._follow_cursor()
+        else:
+            self.setFixedSize(self._cfg.orb_size, self._cfg.orb_size + _PILL_H)
+            self._place()
+
+    def _follow_cursor(self) -> None:
+        pos = QCursor.pos()
+        screen = QGuiApplication.screenAt(pos) or QGuiApplication.primaryScreen()
+        area = screen.availableGeometry()
+        x = min(pos.x() + CURSOR_OFFSET, area.right() - self.width())
+        y = min(pos.y() + CURSOR_OFFSET, area.bottom() - self.height())
+        self.move(max(area.left(), x), max(area.top(), y))
+
     def _tick(self) -> None:
         now = time.perf_counter()
+        if self.cursor_mode:
+            self._follow_cursor()
         dt, self._last = now - self._last, now
         look = self.presence.look()
         self._look = look
@@ -89,7 +118,10 @@ class OrbWidget(QWidget):
         self._frame = self.anim.step(look, self.presence.level(look), dt)
         self.update()
         slow = 2 if getattr(self.presence, "low_power", False) else 1  # on battery: half the frames
-        self._timer.start(int(self.anim.frame_interval(look) * 1000 * slow))
+        interval = self.anim.frame_interval(look) * slow
+        if self.cursor_mode:
+            interval = min(interval, 1 / 30)  # follow the pointer smoothly
+        self._timer.start(int(interval * 1000))
 
     # -- painting --------------------------------------------------------------
 
@@ -107,7 +139,7 @@ class OrbWidget(QWidget):
         self._paint_sphere(p, f, cx, cy, r, g)
         self._paint_core(p, f, cx, cy, r, g)
         self._paint_floor(p, f, cx, cy + r * 1.3, r, g)
-        if self._caption:
+        if self._caption and not self.cursor_mode:  # in cursor mode the capsule shows what's happening
             self._paint_pill(p, f, cx, w + _PILL_H / 2 - 4)
         p.end()
 
@@ -279,6 +311,9 @@ def _force_foreground(widget: QWidget) -> None:
 class _Bridge(QObject):
     open_type_box = Signal()
     toggle_debug = Signal()
+    toggle_orb = Signal()
+    toggle_cursor = Signal()
+    open_area = Signal()
     quit = Signal()
 
 
@@ -291,7 +326,10 @@ class OrbUi:
         presence: Presence,
         on_typed: Callable[[str], None],
         latest_trace: Callable[[], object] = lambda: None,
+        tray: TrayActions | None = None,
+        on_area: Callable[[str], None] = lambda _text: None,
     ) -> None:
+        self.cfg = cfg
         self.qt = QApplication.instance() or QApplication(sys.argv[:1])
         self.qt.setQuitOnLastWindowClosed(False)
         self.orb = OrbWidget(cfg, presence)
@@ -302,7 +340,48 @@ class OrbUi:
         self._bridge.quit.connect(self.qt.quit)
         self.debug = DebugPanel(latest_trace)
         self._bridge.toggle_debug.connect(self.debug.toggle)
+        self.orb_visible = True
+        self._bridge.toggle_orb.connect(self._toggle_orb)
+        self._bridge.toggle_cursor.connect(lambda: self.orb.set_cursor_mode(not self.orb.cursor_mode))
+        if cfg.cursor_mode:
+            self.orb.set_cursor_mode(True)
+        self.tray = Tray(tray) if tray is not None else None
+        # Ask about an area: drag a box; its text is read in the background and handed to on_area.
+        self.picker = AreaPicker()
+        self._bridge.open_area.connect(self.picker.open)
+        self.picker.picked.connect(
+            lambda rect: threading.Thread(target=lambda: on_area(read_area(rect)), daemon=True).start()
+        )
+        self.capsule_model = CapsuleModel()
+        self.capsule = Capsule(self.capsule_model, presence.look) if cfg.capsule else None
         self.error: BaseException | None = None
+
+    @property
+    def cursor_mode(self) -> bool:
+        return self.orb.cursor_mode
+
+    def open_area_picker(self) -> None:
+        """Dim the screen and let the user drag a box to ask about. Safe to call from any thread."""
+        self._bridge.open_area.emit()
+
+    def toggle_cursor_mode(self) -> None:
+        """The orb follows the mouse pointer, or goes back to its corner. Safe to call from any thread."""
+        self._bridge.toggle_cursor.emit()
+
+    def _toggle_orb(self) -> None:
+        self.orb_visible = not self.orb_visible
+        self.orb.setVisible(self.orb_visible)
+
+    def toggle_orb(self) -> None:
+        """Show or hide the orb (ORION keeps listening). Safe to call from any thread."""
+        self._bridge.toggle_orb.emit()
+
+    def windows(self) -> list:
+        """Every ORION window (for hiding them from screen capture)."""
+        extra = [self.tray.panel] if self.tray is not None else []
+        if self.capsule is not None:
+            extra.append(self.capsule)
+        return [self.orb, self.box, self.debug, *extra]
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
@@ -331,6 +410,12 @@ class OrbUi:
         keep_alive.timeout.connect(lambda: None)
         keep_alive.start(200)
         self.orb.show()
+        if self.tray is not None:
+            self.tray.show()
+        if self.cfg.hide_from_capture:
+            # Left out of screenshots and screen shares (the orb, the type box and every panel).
+            for window in self.windows():
+                hide_from_capture(window)
         thread = threading.Thread(target=work, daemon=True, name="orion-loop")
         thread.start()
         try:
@@ -341,5 +426,9 @@ class OrbUi:
             self.orb.hide()
             self.box.hide()
             self.debug.hide()
+            if self.capsule is not None:
+                self.capsule.hide()
+            if self.tray is not None:
+                self.tray.hide()
         if self.error is not None and not isinstance(self.error, KeyboardInterrupt):
             raise self.error

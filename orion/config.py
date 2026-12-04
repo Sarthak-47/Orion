@@ -52,12 +52,17 @@ class InputConfig:
     screen_hotkey: str = "ctrl+alt+w"
     selfcheck_hotkey: str = "ctrl+alt+f11"
     debug_hotkey: str = "ctrl+alt+f12"
+    toggle_hotkey: str = "ctrl+alt+b"  # show or hide the orb
+    area_hotkey: str = "ctrl+alt+p"  # drag a box on screen and ask about it
 
 
 @dataclass
 class UiConfig:
     orb: bool = True
     orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it (always bottom-right)
+    hide_from_capture: bool = True  # ORION's windows don't appear in screenshots, recordings or screen shares
+    capsule: bool = True  # the status capsule at the top of the screen during a conversation
+    cursor_mode: bool = False  # the orb rides along with the mouse pointer instead of sitting in the corner
 
 
 @dataclass

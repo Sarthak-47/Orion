@@ -51,6 +51,10 @@ screen_hotkey = "ctrl+alt+w"
 selfcheck_hotkey = "ctrl+alt+f11"
 # "What ORION sees": what the brain got for the last question (with the orb).
 debug_hotkey = "ctrl+alt+f12"
+# Show or hide the orb (ORION keeps listening).
+toggle_hotkey = "ctrl+alt+b"
+# Drag a box on screen, then ask about what's inside it.
+area_hotkey = "ctrl+alt+p"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.
@@ -58,6 +62,12 @@ debug_hotkey = "ctrl+alt+f12"
 # Turn it off with orb = false (or run with --no-orb).
 orb = true
 orb_size = 200
+# ORION's windows are left out of screenshots, recordings and screen shares.
+hide_from_capture = true
+# The status capsule at the top of the screen: what you said and ORION's reply, live.
+capsule = true
+# The orb follows your mouse pointer instead of sitting in the corner (also in the tray menu).
+cursor_mode = false
 
 [tools]
 # Common commands ("turn it up a bit", "mute") run instantly, without the brain.
