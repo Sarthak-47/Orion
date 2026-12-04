@@ -18,6 +18,7 @@ from PySide6.QtGui import QBrush, QColor, QFont, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QLineEdit, QVBoxLayout, QWidget
 
 from orion.config import UiConfig
+from orion.ui.debug_panel import DebugPanel
 from orion.ui.orb_math import OrbAnimator
 from orion.ui.presence import Look, Presence
 
@@ -88,7 +89,8 @@ class OrbWidget(QWidget):
         self._caption = self.presence.caption(look)
         self._frame = self.anim.step(look, self.presence.level(look), dt)
         self.update()
-        self._timer.start(int(self.anim.frame_interval(look) * 1000))
+        slow = 2 if getattr(self.presence, "low_power", False) else 1  # on battery: half the frames
+        self._timer.start(int(self.anim.frame_interval(look) * 1000 * slow))
 
     # -- painting --------------------------------------------------------------
 
@@ -277,13 +279,20 @@ def _force_foreground(widget: QWidget) -> None:
 
 class _Bridge(QObject):
     open_type_box = Signal()
+    toggle_debug = Signal()
     quit = Signal()
 
 
 class OrbUi:
     """Owns the Qt app. Call run(worker) from the main thread; open_type_box() and quit() from anywhere."""
 
-    def __init__(self, cfg: UiConfig, presence: Presence, on_typed: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        cfg: UiConfig,
+        presence: Presence,
+        on_typed: Callable[[str], None],
+        latest_trace: Callable[[], object] = lambda: None,
+    ) -> None:
         self.qt = QApplication.instance() or QApplication(sys.argv[:1])
         self.qt.setQuitOnLastWindowClosed(False)
         self.orb = OrbWidget(cfg, presence)
@@ -292,10 +301,16 @@ class OrbUi:
         self._bridge = _Bridge()
         self._bridge.open_type_box.connect(self.box.open)
         self._bridge.quit.connect(self.qt.quit)
+        self.debug = DebugPanel(latest_trace)
+        self._bridge.toggle_debug.connect(self.debug.toggle)
         self.error: BaseException | None = None
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
+
+    def toggle_debug(self) -> None:
+        """Show or hide the "What ORION sees" panel (safe to call from any thread)."""
+        self._bridge.toggle_debug.emit()
 
     def quit(self) -> None:
         self._bridge.quit.emit()
@@ -326,5 +341,6 @@ class OrbUi:
             signal.signal(signal.SIGINT, previous)
             self.orb.hide()
             self.box.hide()
+            self.debug.hide()
         if self.error is not None and not isinstance(self.error, KeyboardInterrupt):
             raise self.error

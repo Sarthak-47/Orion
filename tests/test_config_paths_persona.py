@@ -1,5 +1,6 @@
 import os
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -10,7 +11,7 @@ from orion.config import BrainConfig, load_config
 
 
 def test_shipped_config_loads():
-    cfg = load_config()
+    cfg = load_config(user_path=Path("no-such-settings.toml"))
     assert cfg.brain.port == 11435
     assert cfg.brain.base_url == "http://127.0.0.1:11435"
     assert cfg.tts.voice_en and cfg.tts.voice_hi
@@ -24,7 +25,7 @@ def test_unknown_setting_is_rejected(tmp_path):
 
 
 def test_missing_file_gives_defaults(tmp_path):
-    assert load_config(tmp_path / "none.toml").brain.model == "qwen3:8b"
+    assert load_config(tmp_path / "none.toml", user_path=tmp_path / "none2.toml").brain.model == "qwen3:8b"
 
 
 def test_local_env_points_inside_project(monkeypatch):

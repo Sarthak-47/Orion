@@ -5,11 +5,15 @@ python -m orion --text     type instead of speaking; replies are still spoken
 python -m orion --mute     type, and read replies on screen only (no audio)
 python -m orion --voices   listen to the voices and pick one
 python -m orion --no-orb   voice mode without the orb window
+python -m orion --check    self-check: is everything working? (offers to fix it)
+python -m orion --setup    run the 30-second first-start setup again
 
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
     Ctrl+Alt+J    type to ORION instead of speaking (with the orb)
     Ctrl+Alt+W    "what's on my screen?"
+    Ctrl+Alt+F11  self-check (also: python -m orion --check)
+    Ctrl+Alt+F12  "What ORION sees": what the brain got for the last question (with the orb)
     Ctrl+Alt+Z    Quiet mode on/off (ORION stops talking and ignores the talk key)
     Ctrl+Alt+K    kill switch: stop everything and quit
 (Shortcuts can be changed in config/orion.toml.)
@@ -94,6 +98,29 @@ def text_loop(app: OrionApp) -> None:
 
 SCREEN_QUESTION = "What's on my screen? Tell me briefly."
 
+_checking = threading.Lock()
+
+
+def _self_check_in_background(app: OrionApp, cfg: Config, show) -> None:
+    """Ctrl+Alt+F11: run the self-check without blocking ORION, then report it."""
+
+    def run() -> None:
+        if not _checking.acquire(blocking=False):
+            return  # one check at a time
+        try:
+            from orion.selfcheck import report, run_checks, spoken_summary
+
+            show.note("running a self-check", 30.0)
+            results = run_checks(cfg, orion_running=True)
+            print(f"\n  [Self-check]\n{report(results)}")
+            show.note("self-check done", 3.0)
+            app.say(spoken_summary(results))
+        finally:
+            _checking.release()
+
+    threading.Thread(target=run, daemon=True, name="self-check").start()
+
+
 _KEY_LABELS = {"alt_r": "Right Alt", "alt_gr": "Right Alt", "ctrl_r": "Right Ctrl", "caps_lock": "Caps Lock"}
 
 # Keys that are the same physical key but which Windows may report under either name.
@@ -148,6 +175,21 @@ def voice_loop(
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)
     recorder = recorder or Recorder()
+
+    # Low GPU memory, a game, or battery: speech recognition moves to the CPU (and back when it can).
+    from orion.resources import ResourceMonitor
+
+    def on_power(plan) -> None:
+        if presence is not None:
+            presence.low_power = plan.slow_animation
+        if transcriber.use_cpu(plan.speech_on_cpu):
+            where = "CPU" if plan.speech_on_cpu else "GPU"
+            print(f"\n  [Speech recognition moved to the {where}: {plan.reason}]")
+            show.note(f"speech on {where.lower()}: {plan.reason}", 4.0)
+
+    monitor = ResourceMonitor(on_power, battery_saver=cfg.power.battery_saver)
+    monitor.check_once()
+    monitor.start()
     talk_keys = _parse_keys(cfg.input.talk_key)
     kill_key = parse_hotkey(cfg.input.kill_hotkey)
     quiet_key = parse_hotkey(cfg.input.quiet_hotkey)
@@ -173,8 +215,10 @@ def voice_loop(
     if ui is not None:
         type_key = parse_hotkey(cfg.input.type_hotkey)
         hotkeys[type_key] = ui.open_type_box
+        hotkeys[parse_hotkey(cfg.input.debug_hotkey)] = ui.toggle_debug
     screen_key = parse_hotkey(cfg.input.screen_hotkey)
     hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
+    hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
         print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
@@ -255,6 +299,7 @@ def voice_loop(
             print(f"You ({heard.language}): {heard.text}")
             reply(heard.text, value)
     finally:
+        monitor.stop()
         listener.stop()
         shortcuts.stop()
 
@@ -275,7 +320,12 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     )
     events: queue.Queue = queue.Queue()
     quit_now = threading.Event()
-    ui = OrbUi(cfg.ui, presence, on_typed=lambda text: events.put(("typed", text)))
+    ui = OrbUi(
+        cfg.ui,
+        presence,
+        on_typed=lambda text: events.put(("typed", text)),
+        latest_trace=lambda: app.conv.last_trace,
+    )
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=presence, ui=ui, events=events))
     finally:
@@ -290,10 +340,25 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mute", action="store_true", help="type, and show replies without audio")
     parser.add_argument("--voices", action="store_true", help="listen to the voices and pick one")
     parser.add_argument("--no-orb", action="store_true", help="voice mode without the orb window")
+    parser.add_argument("--check", action="store_true", help="self-check: is everything working? (and fix it)")
+    parser.add_argument("--setup", action="store_true", help="run the first-start setup again")
     args = parser.parse_args(argv)
 
     cfg = load_config()
     print(f"ORION {__version__}")
+    from orion.setup_wizard import main as setup
+    from orion.setup_wizard import needs_setup
+
+    if args.setup:
+        setup(cfg)
+        return 0
+    # First start in a terminal: a 30-second setup (skipped when there's no one to answer it).
+    if needs_setup() and sys.stdin.isatty() and not (args.check or args.voices):
+        cfg = setup(cfg)
+    if args.check:
+        from orion.selfcheck import main as self_check
+
+        return self_check(cfg)
     if args.voices:
         from orion.voices import audition
 

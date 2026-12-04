@@ -2,22 +2,9 @@
 
 from __future__ import annotations
 
-import re
-
 from orion.config import Config
-from orion.paths import CONFIG
 
 SAMPLE_EN = "Good evening, sir. I'm Orion. Your systems are ready, and the weather looks clear tonight."
-
-
-def set_voice_in_toml(text: str, key: str, voice: str) -> str:
-    """Return the TOML text with `key = "..."` in the [tts] section set to `voice`."""
-    pattern = re.compile(rf'^({re.escape(key)}\s*=\s*)"[^"]*"', re.MULTILINE)
-    if pattern.search(text):
-        return pattern.sub(rf'\g<1>"{voice}"', text, count=1)
-    if "[tts]" in text:
-        return text.replace("[tts]", f'[tts]\n{key} = "{voice}"', 1)
-    return text.rstrip() + f'\n\n[tts]\n{key} = "{voice}"\n'
 
 
 def _choose(prompt: str, options: list[str]) -> str | None:
@@ -29,7 +16,8 @@ def _choose(prompt: str, options: list[str]) -> str | None:
     return answer if answer in options else None
 
 
-def audition(cfg: Config) -> None:
+def pick_voice(cfg: Config) -> str | None:
+    """Play every English voice, then ask which one to use. None: keep the current one."""
     from orion.audio.tts import ENGLISH_VOICES, Speaker
 
     print("Loading voices ...")
@@ -37,7 +25,7 @@ def audition(cfg: Config) -> None:
     available = set(speaker.voices())
     try:
         english: list[str] = []
-        print("\nEnglish voices (Ctrl+C to skip the rest):")
+        print("\nVoices (Ctrl+C to skip the rest):")
         try:
             for group, names in ENGLISH_VOICES.items():
                 print(f"\n  {group}")
@@ -53,14 +41,17 @@ def audition(cfg: Config) -> None:
         except KeyboardInterrupt:
             speaker.stop()
             print()
-        pick_en = _choose("\nNumber (or name) of the English voice to use, Enter to keep current: ", english)
+        return _choose("\nNumber (or name) of the voice to use, Enter to keep current: ", english)
     finally:
         speaker.close()
 
-    path = CONFIG / "orion.toml"
-    text = path.read_text(encoding="utf-8")
-    if pick_en:
-        text = set_voice_in_toml(text, "voice_en", pick_en)
-        print(f"  voice_en = {pick_en}")
-    path.write_text(text, encoding="utf-8")
-    print("Saved to config/orion.toml. Restart ORION to use it.")
+
+def audition(cfg: Config) -> None:
+    from orion.settings import save_user_settings
+
+    pick = pick_voice(cfg)
+    if pick:
+        save_user_settings({"tts": {"voice_en": pick}})
+        print(f"  Voice set to {pick}. Saved in data/settings.toml (only on this PC). Restart ORION to use it.")
+    else:
+        print("No change.")

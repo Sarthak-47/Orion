@@ -81,40 +81,78 @@ def model_source(name: str) -> str:
 
 
 class Transcriber:
-    """Whisper on the GPU, falling back to a smaller model on the CPU."""
+    """Whisper on the GPU, falling back to a smaller model on the CPU.
+
+    It can also move between the two while ORION runs (use_cpu): when GPU memory runs low, a game
+    is running, or the laptop is on battery, speech recognition moves to the CPU and the GPU
+    model is unloaded, freeing about 1.5 GB of GPU memory.
+    """
 
     def __init__(self, cfg: SttConfig) -> None:
         _add_cuda_dlls()
-        from faster_whisper import WhisperModel
-
         WHISPER_DIR.mkdir(parents=True, exist_ok=True)
+        self.cfg = cfg
         self.device = cfg.device
         self.languages = tuple(cfg.languages)
+        self._lock = threading.Lock()
         try:
-            self._model = WhisperModel(
-                model_source(cfg.model),
-                device=cfg.device,
-                compute_type=cfg.compute_type,
-                download_root=str(WHISPER_DIR),
-            )
-            # Run once so CUDA problems show up now, not on the first question.
-            self._model.transcribe(np.zeros(SAMPLE_RATE, np.float32), beam_size=1)
+            self._model = self._load_gpu()
         except Exception as exc:  # GPU missing, out of memory, or CUDA libraries absent
             print(f"  Speech-to-text on GPU failed ({exc}); using CPU model '{cfg.cpu_model}'.")
             self.device = "cpu"
-            self._model = WhisperModel(
-                model_source(cfg.cpu_model),
-                device="cpu",
-                compute_type=cfg.cpu_compute_type,
-                download_root=str(WHISPER_DIR),
-            )
+            self._model = self._load_cpu()
+        self.gpu_works = self.device != "cpu"
+
+    def _load_gpu(self):
+        from faster_whisper import WhisperModel
+
+        model = WhisperModel(
+            model_source(self.cfg.model),
+            device=self.cfg.device,
+            compute_type=self.cfg.compute_type,
+            download_root=str(WHISPER_DIR),
+        )
+        # Run once so CUDA problems show up now, not on the first question.
+        model.transcribe(np.zeros(SAMPLE_RATE, np.float32), beam_size=1)
+        return model
+
+    def _load_cpu(self):
+        from faster_whisper import WhisperModel
+
+        return WhisperModel(
+            model_source(self.cfg.cpu_model),
+            device="cpu",
+            compute_type=self.cfg.cpu_compute_type,
+            download_root=str(WHISPER_DIR),
+        )
+
+    def use_cpu(self, on: bool) -> bool:
+        """Move speech recognition to the CPU (on=True) or back to the GPU. Returns True if it moved.
+        Loading happens before the swap, so a question asked meanwhile still gets an answer."""
+        if on == (self.device == "cpu") or (not on and not self.gpu_works):
+            return False
+        try:
+            model = self._load_cpu() if on else self._load_gpu()
+        except Exception as exc:
+            print(f"\n  [speech] could not move to the {'CPU' if on else 'GPU'}: {exc}")
+            return False
+        with self._lock:
+            old, self._model = self._model, model
+            self.device = "cpu" if on else self.cfg.device
+        del old  # frees the GPU memory when moving to the CPU
+        import gc
+
+        gc.collect()
+        return True
 
     def transcribe(self, audio: np.ndarray) -> Transcript:
         seconds = len(audio) / SAMPLE_RATE
         if seconds < 0.3:
             return Transcript("", "en", seconds)
-        language = self._pick_language(audio)
-        segments, _ = self._model.transcribe(
+        with self._lock:
+            model = self._model
+        language = self._pick_language(audio, model)
+        segments, _ = model.transcribe(
             audio,
             language=language,
             beam_size=1,
@@ -125,11 +163,11 @@ class Transcriber:
         text = " ".join(s.text.strip() for s in segments).strip()
         return Transcript(text, language, seconds)
 
-    def _pick_language(self, audio: np.ndarray) -> str:
+    def _pick_language(self, audio: np.ndarray, model) -> str:
         """Detect the language, but only choose between the ones ORION speaks."""
         if len(self.languages) == 1:
             return self.languages[0]  # English only: no detection needed (faster)
-        _, _, all_probs = self._model.detect_language(audio)
+        _, _, all_probs = model.detect_language(audio)
         return pick_language(all_probs, self.languages)
 
 

@@ -50,6 +50,10 @@ kill_hotkey = "ctrl+alt+k"
 type_hotkey = "ctrl+alt+j"
 # Asks ORION "what's on my screen?" about the window you're looking at.
 screen_hotkey = "ctrl+alt+w"
+# Self-check: is everything working? (also: python -m orion --check)
+selfcheck_hotkey = "ctrl+alt+f11"
+# "What ORION sees": what the brain got for the last question (with the orb).
+debug_hotkey = "ctrl+alt+f12"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.
@@ -70,3 +74,9 @@ home_city = ""
 # Folders ORION may read (read-only). Empty means Documents, Downloads and Desktop.
 # Secrets (.env, .ssh, keys, browser logins, ...) are always blocked, wherever they are.
 read_folders = []
+
+[power]
+# On battery: speech recognition moves to the CPU (the smaller "small" model, a bit less
+# accurate) and the orb animates more slowly, to save power. Set false to keep full speed.
+# (Low GPU memory or a game always moves speech recognition to the CPU, whatever this says.)
+battery_saver = true

@@ -54,6 +54,21 @@ class Timing:
 
 
 @dataclass
+class Trace:
+    """Everything about one request, for the "What ORION sees" panel."""
+
+    question: str  # as the brain saw it (after masking)
+    messages: list[Message] = field(default_factory=list)  # the exact input, including tool rounds
+    tools_offered: list[str] = field(default_factory=list)
+    tool_calls: list[tuple[str, dict, str]] = field(default_factory=list)  # (tool, arguments, result)
+    nudges: int = 0  # times the brain was told to really use a tool
+    reply: str = ""
+    timing: Timing = field(default_factory=Timing)
+    fast_path: str = ""  # the command, if the fast path answered without the brain
+    at: float = field(default_factory=time.time)
+
+
+@dataclass
 class Conversation:
     brain: Brain
     voice: Voice | None = None
@@ -65,6 +80,13 @@ class Conversation:
     tools: ToolHost | None = None
     # Hides phone/card/OTP/Aadhaar/PAN numbers before the brain or the history sees them.
     mask: Callable[[str], str] = lambda text: text
+    # The last request, for the "What ORION sees" panel; on_trace is called when a new one is done.
+    last_trace: Trace | None = None
+    on_trace: Callable[[Trace], None] = lambda _trace: None
+
+    def record(self, trace: Trace) -> None:
+        self.last_trace = trace
+        self.on_trace(trace)
 
     def messages_for(self, user_text: str, tool_hint: str = "") -> list[Message]:
         recent = self.history[-2 * self.history_turns :]
@@ -101,6 +123,12 @@ class Conversation:
         hints = getattr(self.tools, "hints", None)
         hint = hints(user_text) if hints and schemas else ""
         messages = self.messages_for(user_text, hint)
+        trace = Trace(
+            question=user_text,
+            messages=messages,
+            tools_offered=[s["function"]["name"] for s in schemas or []],
+            timing=timing,
+        )
         # Everything the user said recently: tools may only use details (like a city) that came from the user.
         context = " | ".join(
             [m["content"] for m in self.history[-2 * self.history_turns :] if m["role"] == "user"] + [user_text]
@@ -150,6 +178,7 @@ class Conversation:
                 if holding and _unverified(text) and not nudged:
                     # An answer with numbers but no tool: drop it, and make the brain check for real.
                     nudged = True
+                    trace.nudges += 1
                     messages.append({"role": "assistant", "content": text})
                     messages.append({"role": "user", "content": NUDGE})
                     continue
@@ -163,6 +192,7 @@ class Conversation:
                 if used_tool or nudged or not schemas or not PROMISE.search(text):
                     break
                 nudged = True
+                trace.nudges += 1
                 messages.append({"role": "assistant", "content": text})
                 messages.append({"role": "user", "content": NUDGE})
                 continue
@@ -172,6 +202,7 @@ class Conversation:
             for call in calls:
                 result = self.tools.run(call, reason=user_text, context=context)
                 messages.append({"role": "tool", "tool_name": call.name, "content": result})
+                trace.tool_calls.append((call.name, dict(call.arguments), result))
             if _round == MAX_TOOL_ROUNDS - 1:
                 schemas = None  # last round: answer with what we have, no more tools
         if voice is not None and not cancelled():
@@ -180,4 +211,6 @@ class Conversation:
         reply = strip_thinking("".join(parts)).strip()
         timing.total = time.perf_counter() - start
         self.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}]
+        trace.reply = reply
+        self.record(trace)
         return reply, timing

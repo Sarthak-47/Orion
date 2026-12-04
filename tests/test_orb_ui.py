@@ -43,3 +43,18 @@ def test_worker_error_is_raised_on_the_main_thread():
     with pytest.raises(RuntimeError, match="worker failed"):
         ui.run(boom)
     ui.orb._timer.stop()
+
+
+def test_debug_panel_shows_the_latest_trace():
+    from orion.conversation import Trace
+    from orion.ui.debug_panel import DebugPanel
+
+    trace = {"t": None}
+    panel = DebugPanel(lambda: trace["t"])
+    panel.toggle()
+    assert "Nothing yet" in panel.text.toPlainText()
+    trace["t"] = Trace(question="how's my battery?", reply="95 percent, sir.")
+    panel.refresh()
+    assert "how's my battery?" in panel.text.toPlainText()
+    panel.toggle()
+    assert not panel.isVisible()

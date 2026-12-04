@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
-from orion.paths import CONFIG
+from orion.paths import CONFIG, DATA
 
 
 @dataclass
@@ -56,6 +56,8 @@ class InputConfig:
     kill_hotkey: str = "ctrl+alt+k"
     type_hotkey: str = "ctrl+alt+j"
     screen_hotkey: str = "ctrl+alt+w"
+    selfcheck_hotkey: str = "ctrl+alt+f11"
+    debug_hotkey: str = "ctrl+alt+f12"
 
 
 @dataclass
@@ -63,6 +65,12 @@ class UiConfig:
     orb: bool = True
     orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it
     orb_corner: str = "bottom-right"  # bottom-right, bottom-left, top-right, top-left
+
+
+@dataclass
+class PowerConfig:
+    # On battery: speech recognition on the CPU (small model) and a slower orb, to save power.
+    battery_saver: bool = True
 
 
 @dataclass
@@ -82,6 +90,7 @@ class Config:
     input: InputConfig = field(default_factory=InputConfig)
     ui: UiConfig = field(default_factory=UiConfig)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
+    power: PowerConfig = field(default_factory=PowerConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:
@@ -92,13 +101,28 @@ def _fill(section_cls: type, values: dict[str, Any]) -> Any:
     return section_cls(**values)
 
 
-def load_config(path: Path | None = None) -> Config:
-    """Read the TOML file; missing sections or keys fall back to defaults."""
+USER_SETTINGS = DATA / "settings.toml"
+
+
+def _read_toml(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    with path.open("rb") as fh:
+        return tomllib.load(fh)
+
+
+def load_config(path: Path | None = None, user_path: Path | None = None) -> Config:
+    """Read the shared defaults (config/orion.toml, in git), then your own settings on top
+    (data/settings.toml: never committed, so your city or name never reach GitHub).
+    Missing sections or keys fall back to defaults; unknown ones are an error."""
     path = path or CONFIG / "orion.toml"
-    raw: dict[str, Any] = {}
-    if path.exists():
-        with path.open("rb") as fh:
-            raw = tomllib.load(fh)
+    raw = _read_toml(path)
+    user = _read_toml(user_path if user_path is not None else USER_SETTINGS)
+    for section, values in user.items():
+        if isinstance(values, dict):
+            raw.setdefault(section, {}).update(values)
+        else:
+            raw[section] = values
     cfg = Config()
     for f in fields(Config):
         if f.name in raw:

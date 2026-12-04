@@ -53,6 +53,7 @@ class Presence:
         self._clock = clock
         self._lock = threading.Lock()
         self._mode = Look.IDLE
+        self.low_power = False  # on battery: the orb draws fewer frames
         self._error_at = -1e9
         self._spoke_at = -1e9
         self._note = ""

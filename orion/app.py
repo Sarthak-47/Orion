@@ -11,7 +11,7 @@ from orion.brain.base import ToolCall
 from orion.brain.ollama import BrainError, OllamaBrain
 from orion.brain.ollama_server import OllamaServer, is_running
 from orion.config import Config
-from orion.conversation import Conversation, Timing
+from orion.conversation import Conversation, Timing, Trace
 from orion.safety import ActionRequest, AuditLog, Gatekeeper, ToolRegistry
 from orion.safety.gatekeeper import Status
 from orion.safety.masking import Masker
@@ -226,6 +226,7 @@ class OrionApp:
         # The brain sees it in the history, so "turn it up more" later makes sense.
         self.conv.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
         timing.total = time.perf_counter() - start
+        self.conv.record(Trace(question=self.masker.mask(text), reply=reply, timing=timing, fast_path=cmd.name))
         return reply, timing
 
     # -- Quiet mode and kill switch -----------------------------------------

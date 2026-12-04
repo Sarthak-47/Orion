@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Phase 2c: self-check, low-memory and battery modes, "What ORION sees", setup
+
+- **Self-check and repair:** `python -m orion --check` or **Ctrl+Alt+F11** checks the brain and its model, the voice, speech and meaning models (including the CPU backup), microphone, speakers, GPU memory, free space on the project drive and C:, and the weather service. Each problem comes with a plain fix; missing models and the brain can be fixed by ORION itself (it offers to).
+- **Low GPU memory, games and battery:** a monitor checks every 10 seconds. When GPU memory runs low or a game is using the GPU (full screen *and* busy; a full-screen video doesn't count), speech recognition moves to the CPU ("small" model) and the GPU model is unloaded (~1 GB freed). It moves back when there is room again, at most once a minute. On battery (`[power] battery_saver`, on by default) speech runs on the CPU and the orb draws half the frames.
+- **"What ORION sees" (Ctrl+Alt+F12):** a window with exactly what the brain got for the last request: your words as it saw them (private numbers masked), the reminders, the tools offered, every tool call and result, nudges, the reply, and the **time to first audio**.
+- **First-run setup (~30 s):** ORION's name, how it addresses you, your city, whether weather may use the internet, where the orb sits, and an optional voice audition. Runs on the first start in a terminal; again with `python -m orion --setup`.
+- **Your settings stay on your PC:** setup and `--voices` now save to `data/settings.toml` (git-ignored), layered over the shared `config/orion.toml`, so your city or name never reach the public repo. Unknown settings are refused before saving.
+
 ## 0.5.0 — Phase 2b: instant commands, masking, screen reading; English only
 
 - **ORION is English-only now** (your choice): it listens for English (no language detection step, so a little faster) and always replies in English. Hindi/Hinglish rules, voices and eval cases were removed.
