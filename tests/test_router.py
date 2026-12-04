@@ -2,21 +2,22 @@ import pytest
 
 from orion.tools.router import PROMISE, tool_hints
 
-ALL = {"weather", "pc_status", "running_apps", "read_file", "list_folder", "calculate"}
+ALL = {"weather", "pc_status", "running_apps", "read_file", "list_folder", "calculate", "read_screen"}
 
 
 @pytest.mark.parametrize(
     "text, tool",
     [
         ("Will there be rain tomorrow in Chennai?", "weather"),
-        ("दिल्ली में मौसम कैसा है", "weather"),
-        ("Mumbai ka mausam batao", "weather"),
+        ("Do I need an umbrella in Mumbai today?", "weather"),
         ("How's my battery?", "pc_status"),
         ("How much disk space is left?", "pc_status"),
         ("Which apps are open?", "running_apps"),
         ("What's in my Downloads folder?", "read_file"),
         ("What is 18% of 2450?", "calculate"),
         ("what is 12 times 12", "calculate"),
+        ("What's on my screen?", "read_screen"),
+        ("explain this error", "read_screen"),
     ],
 )
 def test_questions_get_the_right_tool_hint(text, tool):
@@ -42,8 +43,3 @@ def test_promises_are_spotted(text):
 
 def test_ordinary_answers_are_not_promises():
     assert not PROMISE.search("It is 29 degrees and cloudy in Chennai, sir.")
-
-
-def test_hindi_promises_are_spotted():
-    assert PROMISE.search("दिल्ली में मौसम चेक कर रहा हूँ, सर। एक क्षण, कृपया।")
-    assert PROMISE.search("Ek minute sir, check kar raha hoon")

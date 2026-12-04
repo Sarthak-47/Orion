@@ -26,10 +26,10 @@ Budget: **₹0**. Everything runs locally and free.
 | Input | **Hold-to-talk** (hold a hotkey, speak, release) + **tap-to-type** box; "Hey Orion" wake word later (openWakeWord, custom-trained) |
 | Audio libraries | **RealtimeSTT** (mic + VAD + wake word + faster-whisper) and **RealtimeTTS** (streaming Kokoro), both Apache-2.0, instead of wiring each piece by hand |
 | Voice detection | Silero VAD (CPU) with a short stop time + **Smart Turn v3** (8 MB ONNX, CPU, ~65 ms) to decide when you've really finished talking |
-| Speech-to-text | faster-whisper `large-v3-turbo` int8 on GPU (handles Hindi/Hinglish); later **fine-tuned on your own voice** (Indian English/Hinglish) for fewer mistakes; test Parakeet (CPU, English-only) as an alternative |
-| Fast path | **Meaning-based** matcher (small sentence-transformers embedding model) for common commands, so "volume up", "turn it up a bit" and "volume badha do" all hit the same command; skips the LLM and runs in <100 ms |
+| Speech-to-text | faster-whisper `large-v3-turbo` int8 on GPU, English only; later **fine-tuned on your own voice** (Indian English) for fewer mistakes; test Parakeet (CPU, English-only) as an alternative |
+| Fast path | **Meaning-based** matcher (small sentence-transformers embedding model) for common commands, so "volume up", "turn it up a bit" and "make it louder" all hit the same command; skips the LLM and runs in <100 ms |
 | Brain | Local LLM via Ollama: Qwen3 8B (backups: Gemma 4 E4B, Ministral 3 8B). Optional free cloud (Groq/Gemini) for non-private questions only, off by default |
-| Text-to-speech | Kokoro on CPU, voices `bf_emma` (English) and `hf_beta` (Hindi), chosen with `python -m orion --voices` |
+| Text-to-speech | Kokoro on CPU, voice `bf_emma` (English), chosen with `python -m orion --voices` |
 | Screen reading | Windows UI Automation + built-in Windows OCR (no GPU); vision model only as an optional extra |
 | Tools | Python functions with a declared tier; MCP servers where useful |
 | Memory | Layered (see **Brain design**): SQLite + local embeddings, stored locally; consider mem0 (Apache-2.0, runs with Ollama) in Phase 5 |
@@ -51,7 +51,7 @@ Language: **Python 3.11** in a project-local virtual environment (`.venv/`, crea
 **Fallback rule:** a monitor watches free VRAM. When it runs low or a game / full-screen app is running, Whisper moves to the CPU (smaller model) and the brain can drop to a smaller model. **Laptop mode:** on battery, smaller models and slower animation.
 
 ### Language and locale
-- **Reply in the language you spoke:** English → English (`bf_emma`), Hindi/Hinglish → Hinglish, with the Hindi voice `hf_beta` for Hindi sentences.
+- **English only for now** (decided 2026-12-04): ORION listens for English and always replies in English (`bf_emma`) until the whole assistant is built. Hindi/Hinglish may come back after that (it worked in Phase 1a–2b; see git history for the code and the lessons: Devanagari city names, script reminders next to the question).
 - Indian formats: IST, ₹, dates as 24-12-2026, lakh/crore.
 
 ### Brain interface
@@ -286,13 +286,13 @@ All of these run as background cores; the autonomy core decides when they're wor
 Rule: **each phase must work end to end before the next one starts.** Every phase has a "done when" test.
 
 - [x] **Phase 1a — Talk and hear back (terminal only).** Repo setup (git, `.gitignore`, gitleaks, pinned deps), hold-to-talk + text-only mode, voice loop on RealtimeSTT/RealtimeTTS with Smart Turn, mic muted while ORION speaks, models kept loaded, brain behind one swappable interface, persona prompt, reply in the language you spoke, time-to-first-audio measured.
-  *Done when:* you hold the key, ask a question in English or Hinglish, and ORION answers aloud in about 2 s, without hearing itself.
+  *Done when:* you hold the key, ask a question, and ORION answers aloud in about 2 s, without hearing itself.
 - [x] **Phase 1b — Safety core.** Gatekeeper (`SAFE`/`ASK`/`BLOCK`) with unit tests, audit log with redaction and 90-day rotation, Esc + kill switch + Quiet mode, watchdog that restarts crashed parts, first version of the **evaluation suite**.
   *Done when:* all gatekeeper tests pass, a fake Tier 2 tool is blocked without confirmation, and killing Ollama makes ORION say so and recover.
 - [x] **Phase 1c — The orb.** First ORION orb (idle / listening / thinking / speaking, reacting to the voice), tap-to-type box.
   *Done when:* the orb visibly changes state through a full conversation and costs almost no GPU.
-- [ ] **Phase 2 — Read-only tools.** *(2a done: tool calling through the gatekeeper, PC status, open apps, calculator, weather, file reading with the secret blocklist and link checks, keyword tool hints. 2b: fast path, masking, screen reading, meaning-based tool selection. 2c: setup wizard, self-check, VRAM/battery modes, debug panel.)* Meaning-based fast path; sensitive-detail masking; first-run setup wizard; self-check and repair; VRAM budget monitor with CPU fallback and laptop/battery mode; Tier 0 tools — info, PC stats, reading files (secret blocklist + link resolution), screen reading via UI Automation + OCR; per-request tool selection; "What ORION sees" debug panel.
-  *Done when:* "Orion, how's my battery and what's the weather?" works, "volume badha do" runs instantly, and reading `.env` or `.ssh` is blocked.
+- [ ] **Phase 2 — Read-only tools.** *(2a and 2b done. 2a: tool calling through the gatekeeper, PC status, open apps, calculator, weather, file reading with the secret blocklist and link checks, keyword tool hints. 2b: meaning-based fast path with volume control, masking of private numbers, screen reading (UI Automation + Windows OCR), meaning-based tool selection. 2c: setup wizard, self-check, VRAM/battery modes, debug panel.)* Meaning-based fast path; sensitive-detail masking; first-run setup wizard; self-check and repair; VRAM budget monitor with CPU fallback and laptop/battery mode; Tier 0 tools — info, PC stats, reading files (secret blocklist + link resolution), screen reading via UI Automation + OCR; per-request tool selection; "What ORION sees" debug panel.
+  *Done when:* "Orion, how's my battery and what's the weather?" works, "turn it up a bit" runs instantly, and reading `.env` or `.ssh` is blocked.
 - [ ] **Phase 3 — Local actions.** **Speaker verification** (enroll your voice); Tier 1 — app control (APIs first, then UI Automation), media, reminders, routines, dictation into any app, document creation (PPTX/DOCX/PDF); tray, single instance, start at login, status capsule, tool icons, cursor reticle, overlay hidden from capture.
   *Done when:* "Orion, study mode" sets up your workspace, and the same command in someone else's voice is refused.
 - [ ] **Phase 4 — Mail and calendar.** Build and test against the **fake inbox** first (including trick emails), then real Gmail + Calendar (read-only, then drafts) with the tool-less reader, **untrusted-data marking**, and the weekly re-login prompt; big outputs kept out of the conversation; **answer cards** (text, tables, task trail, reminders).
@@ -316,7 +316,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
 ## Experiments (try when the basics work)
 
 - **Gemma 4 E4B hearing audio directly** (as GLaDOS does): skip the separate speech-to-text step for lower delay and less VRAM. Keep it only if its tool calling is as reliable as Qwen3's.
-- **Parakeet vs Whisper** on your laptop: speed vs Hindi support.
+- **Parakeet vs Whisper** on your laptop: now that ORION is English-only, Parakeet (English) may be faster.
 - **qwen3.5:9b as the brain** (already in your global Ollama): smarter, but 6.55 GB doesn't fit next to Whisper on the GPU, so speech recognition would move to the CPU. Compare quality vs speed with the evaluation suite; switch if it's worth it.
 
 ---

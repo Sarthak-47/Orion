@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from orion.brain.base import Brain, Message, ToolCall
-from orion.brain.persona import script_hint, system_prompt
+from orion.brain.persona import system_prompt, turn_hint
 from orion.speech_text import SentenceStream, strip_thinking
 from orion.tools.router import PROMISE
 
@@ -28,7 +28,7 @@ class Voice(Protocol):
 class ToolHost(Protocol):
     """What the conversation needs to use tools; the app implements it with the gatekeeper."""
 
-    def schemas(self) -> list[dict]: ...
+    def schemas(self, *texts: str) -> list[dict]: ...
 
     def run(self, call: ToolCall, reason: str, context: str = "") -> str: ...
 
@@ -63,11 +63,13 @@ class Conversation:
     history: list[Message] = field(default_factory=list)
     on_text: Callable[[str], None] = lambda _chunk: None
     tools: ToolHost | None = None
+    # Hides phone/card/OTP/Aadhaar/PAN numbers before the brain or the history sees them.
+    mask: Callable[[str], str] = lambda text: text
 
     def messages_for(self, user_text: str, tool_hint: str = "") -> list[Message]:
         recent = self.history[-2 * self.history_turns :]
         # Reminders go only to the brain; history keeps the plain question.
-        reminders = (f"({tool_hint})\n" if tool_hint else "") + script_hint(user_text)
+        reminders = (f"({tool_hint})\n" if tool_hint else "") + turn_hint(user_text)
         return [
             {"role": "system", "content": system_prompt(self.name, self.user_title)},
             *recent,
@@ -88,12 +90,14 @@ class Conversation:
         """
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         timing = Timing()
+        user_text = self.mask(user_text)
         voice = self.voice if speak else None
         if voice is not None:
             voice.on_first_audio = lambda: setattr(timing, "first_audio", time.perf_counter() - start)
         sentences = SentenceStream()
         parts: list[str] = []
-        schemas = self.tools.schemas() if self.tools is not None else None
+        previous = next((m["content"] for m in reversed(self.history) if m["role"] == "user"), "")
+        schemas = self.tools.schemas(user_text, previous) if self.tools is not None else None
         hints = getattr(self.tools, "hints", None)
         hint = hints(user_text) if hints and schemas else ""
         messages = self.messages_for(user_text, hint)

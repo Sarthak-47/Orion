@@ -8,7 +8,6 @@ from orion.config import Config
 from orion.paths import CONFIG
 
 SAMPLE_EN = "Good evening, sir. I'm Orion. Your systems are ready, and the weather looks clear tonight."
-SAMPLE_HI = "नमस्ते सर, मैं ओरायन हूँ। आज मौसम बहुत अच्छा है।"
 
 
 def set_voice_in_toml(text: str, key: str, voice: str) -> str:
@@ -31,7 +30,7 @@ def _choose(prompt: str, options: list[str]) -> str | None:
 
 
 def audition(cfg: Config) -> None:
-    from orion.audio.tts import ENGLISH_VOICES, HINDI_VOICES, Speaker
+    from orion.audio.tts import ENGLISH_VOICES, Speaker
 
     print("Loading voices ...")
     speaker = Speaker(cfg.tts)
@@ -55,28 +54,13 @@ def audition(cfg: Config) -> None:
             speaker.stop()
             print()
         pick_en = _choose("\nNumber (or name) of the English voice to use, Enter to keep current: ", english)
-
-        hindi = [n for n in HINDI_VOICES if n in available]
-        print("\nHindi voices:")
-        try:
-            for i, name in enumerate(hindi, 1):
-                mark = "  <- current" if name == cfg.tts.voice_hi else ""
-                print(f"   {i}. {name}{mark}")
-                speaker.cfg.voice_hi = name
-                speaker.say(SAMPLE_HI)
-                speaker.wait()
-        except KeyboardInterrupt:
-            speaker.stop()
-            print()
-        pick_hi = _choose("\nNumber of the Hindi voice to use, Enter to keep current: ", hindi)
     finally:
         speaker.close()
 
     path = CONFIG / "orion.toml"
     text = path.read_text(encoding="utf-8")
-    for key, pick in (("voice_en", pick_en), ("voice_hi", pick_hi)):
-        if pick:
-            text = set_voice_in_toml(text, key, pick)
-            print(f"  {key} = {pick}")
+    if pick_en:
+        text = set_voice_in_toml(text, "voice_en", pick_en)
+        print(f"  voice_en = {pick_en}")
     path.write_text(text, encoding="utf-8")
     print("Saved to config/orion.toml. Restart ORION to use it.")

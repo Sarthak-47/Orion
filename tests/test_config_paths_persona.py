@@ -51,7 +51,7 @@ def test_is_inside_project():
 def test_persona_mentions_name_language_rule_and_ist():
     prompt = system_prompt("Orion", "sir", now=datetime(2026, 12, 24, 9, 5, tzinfo=IST))
     assert "You are Orion" in prompt
-    assert "Devanagari" in prompt and "Hinglish" in prompt
+    assert "Always reply in English" in prompt
     assert "24-12-2026" in prompt and "IST" in prompt
 
 

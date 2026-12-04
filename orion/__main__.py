@@ -9,6 +9,7 @@ python -m orion --no-orb   voice mode without the orb window
 In voice mode (from anywhere, Ctrl+C is left free for copying):
     Esc           stop the current reply
     Ctrl+Alt+J    type to ORION instead of speaking (with the orb)
+    Ctrl+Alt+W    "what's on my screen?"
     Ctrl+Alt+Z    Quiet mode on/off (ORION stops talking and ignores the talk key)
     Ctrl+Alt+K    kill switch: stop everything and quit
 (Shortcuts can be changed in config/orion.toml.)
@@ -91,6 +92,8 @@ def text_loop(app: OrionApp) -> None:
         _log_latency("text" if speaker is not None else "mute", None, timing)
 
 
+SCREEN_QUESTION = "What's on my screen? Tell me briefly."
+
 _KEY_LABELS = {"alt_r": "Right Alt", "alt_gr": "Right Alt", "ctrl_r": "Right Ctrl", "caps_lock": "Caps Lock"}
 
 # Keys that are the same physical key but which Windows may report under either name.
@@ -170,6 +173,8 @@ def voice_loop(
     if ui is not None:
         type_key = parse_hotkey(cfg.input.type_hotkey)
         hotkeys[type_key] = ui.open_type_box
+    screen_key = parse_hotkey(cfg.input.screen_hotkey)
+    hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
         print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
@@ -211,7 +216,8 @@ def voice_loop(
     typing = f" {parse_hotkey(cfg.input.type_hotkey).label}: type instead." if ui is not None else ""
     print(
         f"\nReady ({transcriber.device} speech recognition). Hold {key_label} and speak; release to send.{typing}\n"
-        f"Esc stops a reply. {quiet_key.label}: Quiet mode. {kill_key.label}: stop and quit.\n"
+        f"Esc stops a reply. {screen_key.label}: what's on my screen? {quiet_key.label}: Quiet mode. "
+        f"{kill_key.label}: stop and quit.\n"
     )
     stt_s: float | None = None
     try:

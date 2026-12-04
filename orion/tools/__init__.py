@@ -1,4 +1,4 @@
-"""ORION's tools, registered with their risk tier. Phase 2a: Tier 0 (read-only) only."""
+"""ORION's tools, registered with their risk tier: Tier 0 (read-only) and Tier 1 volume control."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from orion.safety import Tier, ToolRegistry
 from orion.tools.calc import calculate
 from orion.tools.files import FileReader, default_folders
 from orion.tools.pc import pc_status, running_apps
+from orion.tools.screen import read_screen
+from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_status, volume_up
 from orion.tools.weather import WeatherService
 
 
@@ -22,6 +24,16 @@ def build_registry(
     registry = registry or ToolRegistry()
     registry.tool(Tier.READ, activity="checking your PC")(pc_status)
     registry.tool(Tier.READ, activity="looking at open apps")(running_apps)
+    registry.tool(Tier.READ, activity="reading your screen", untrusted_output=True)(read_screen)
+    # Volume: local and reversible (Tier 1), so it runs right away and is logged.
+    registry.tool(Tier.READ, activity="checking the volume")(volume_status)
+    for fn in (volume_up, volume_down, mute, unmute):
+        registry.tool(Tier.LOCAL, activity="adjusting the volume")(fn)
+    registry.tool(
+        Tier.LOCAL,
+        activity="adjusting the volume",
+        param_docs={"percent": "Volume from 0 to 100."},
+    )(set_volume)
     registry.tool(
         Tier.READ,
         activity="calculating",
@@ -44,7 +56,7 @@ def build_registry(
             ),
             activity="checking the weather",
             param_docs={
-                "city": "City name in English letters, e.g. 'Pune' or 'Delhi' (never Devanagari)."
+                "city": "City name, e.g. 'Pune' or 'Delhi'."
                 + (f" Leave empty for {cfg.home_city}." if cfg.home_city else "")
             },
         )(service.weather)

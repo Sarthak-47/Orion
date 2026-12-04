@@ -39,7 +39,7 @@ class SttConfig:
     compute_type: str = "int8_float16"
     cpu_model: str = "small"
     cpu_compute_type: str = "int8"
-    languages: list[str] = field(default_factory=lambda: ["en", "hi"])
+    languages: list[str] = field(default_factory=lambda: ["en"])
 
 
 @dataclass
@@ -55,6 +55,7 @@ class InputConfig:
     quiet_hotkey: str = "ctrl+alt+z"
     kill_hotkey: str = "ctrl+alt+k"
     type_hotkey: str = "ctrl+alt+j"
+    screen_hotkey: str = "ctrl+alt+w"
 
 
 @dataclass
@@ -66,6 +67,7 @@ class UiConfig:
 
 @dataclass
 class ToolsConfig:
+    fast_path: bool = True  # common commands ("volume badha do") run instantly without the brain
     weather: bool = True  # uses Open-Meteo over the internet (free, no key)
     home_city: str = ""  # empty: ORION asks which city
     read_folders: list[str] = field(default_factory=list)  # empty: Documents, Downloads, Desktop

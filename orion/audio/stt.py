@@ -119,14 +119,16 @@ class Transcriber:
             language=language,
             beam_size=1,
             vad_filter=True,
-            # Helps Whisper with Indian names and Hinglish.
-            initial_prompt="Orion, Hinglish, India.",
+            # Helps Whisper with Indian names and places.
+            initial_prompt="Orion, India.",
         )
         text = " ".join(s.text.strip() for s in segments).strip()
         return Transcript(text, language, seconds)
 
     def _pick_language(self, audio: np.ndarray) -> str:
         """Detect the language, but only choose between the ones ORION speaks."""
+        if len(self.languages) == 1:
+            return self.languages[0]  # English only: no detection needed (faster)
         _, _, all_probs = self._model.detect_language(audio)
         return pick_language(all_probs, self.languages)
 

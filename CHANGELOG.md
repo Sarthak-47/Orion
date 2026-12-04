@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 — Phase 2b: instant commands, masking, screen reading; English only
+
+- **ORION is English-only now** (your choice): it listens for English (no language detection step, so a little faster) and always replies in English. Hindi/Hinglish rules, voices and eval cases were removed.
+- **Fast path:** common commands ("volume up", "turn it up a bit", "make it quieter", "set the volume to 40", "mute", "unmute") are matched by meaning and run in a few milliseconds without the brain, still through the gatekeeper. Look-alikes ("the volume of a sphere", "turn up the heat on this essay", "turn the lights up") go to the brain.
+- **Volume control** (Tier 1: local and reversible): up, down, set, mute, unmute, status. The brain can use it too.
+- **Masking private details** (safety rule 18): phone, card (last 4 digits kept), OTP, Aadhaar and PAN numbers become placeholders like `[phone-1]` before the brain sees your words, files or the screen. Tools still get the real value through the gatekeeper; the number never enters the brain or the history.
+- **Screen reading:** "what's on my screen?" or **Ctrl+Alt+W** reads the window in front with Windows UI Automation, falling back to Windows' built-in OCR. Password boxes are never read, no GPU is used, and the text is marked untrusted.
+- **Tool selection by meaning:** each question is offered only the tools it needs (none for small talk), using a small multilingual embedding model on the CPU (118 MB, pinned by checksum, kept in `models/embed`). The keyword hints remain as a backstop.
+- Evals: 19 cases (new: volume status uses the tool, a card number never comes back out, replies stay in English when asked in Hindi or Hinglish).
+- New dependencies (venv only): pycaw, uiautomation, pillow, winrt OCR packages. `fastembed` was avoided because it would have downgraded a library Whisper uses.
+
 ## 0.4.0 — Phase 2a: ORION's first tools (read-only)
 
 - **Tools:** PC status (battery, CPU, memory, free disk), open apps (names only, never window titles), an exact calculator (safe: only maths can run), weather and forecast for any city (Open-Meteo, free, no key; only the city name and coordinates are sent), and reading text files or listing folders in Documents, Downloads and Desktop.

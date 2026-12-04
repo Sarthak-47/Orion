@@ -80,22 +80,13 @@ def test_speak_false_shows_the_reply_without_speaking():
     assert voice.said == []
 
 
-def test_script_reminder_is_sent_but_not_stored_in_history():
-    brain = FakeBrain(["Theek hai, sir."])
-    conv = Conversation(brain=brain)
-    conv.ask("mujhe ek joke sunao")
-    assert "Roman letters only" in brain.seen[-1][-1]["content"]
-    assert conv.history[-2]["content"] == "mujhe ek joke sunao"
-    conv.ask("आज क्या तारीख है?")
-    assert "Devanagari" in brain.seen[-1][-1]["content"] and "Roman" not in brain.seen[-1][-1]["content"]
-
-
 class FakeTools:
     def __init__(self, result="Battery 95%, plugged in."):
         self.result = result
         self.calls = []
 
-    def schemas(self):
+    def schemas(self, *texts):
+        self.schema_texts = texts
         return [{"type": "function", "function": {"name": "pc_status"}}]
 
     def run(self, call, reason, context=""):
@@ -228,3 +219,21 @@ def test_tools_get_what_the_user_said_recently_as_context():
     conv.ask("I live in Chennai.")
     conv.ask("And the weather?")
     assert "Chennai" in tools.context and "And the weather?" in tools.context
+
+
+def test_user_numbers_are_masked_before_the_brain_and_history():
+    from orion.safety.masking import Masker
+
+    brain = FakeBrain(["Noted, sir."])
+    conv = Conversation(brain=brain, mask=Masker().mask)
+    conv.ask("My OTP is 482913, remember it")
+    assert "482913" not in brain.seen[0][-1]["content"]
+    assert "482913" not in conv.history[0]["content"] and "[otp-1]" in conv.history[0]["content"]
+
+
+def test_english_reminder_is_sent_but_not_stored_in_history():
+    brain = FakeBrain(["Here's one, sir."])
+    conv = Conversation(brain=brain)
+    conv.ask("tell me a joke")
+    assert "Reply in English" in brain.seen[-1][-1]["content"]
+    assert conv.history[-2]["content"] == "tell me a joke"

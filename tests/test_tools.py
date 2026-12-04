@@ -202,9 +202,23 @@ def test_activity_is_reported_for_the_orb(gate):
     assert seen == ["calculating"]
 
 
-def test_schemas_offer_only_tier_0_tools_with_parameters(gate):
+def test_schemas_list_every_usable_tool_with_parameters(gate):
     schemas = {s["function"]["name"]: s["function"] for s in gate.schemas()}
-    assert set(schemas) == {"pc_status", "running_apps", "calculate", "read_file", "list_folder"}
+    assert set(schemas) == {
+        "pc_status",
+        "running_apps",
+        "calculate",
+        "read_file",
+        "list_folder",
+        "volume_status",
+        "volume_up",
+        "volume_down",
+        "set_volume",
+        "mute",
+        "unmute",
+        "read_screen",
+    }
+    assert schemas["set_volume"]["parameters"]["properties"]["percent"]["type"] == "integer"
     assert schemas["calculate"]["parameters"]["required"] == ["expression"]
     assert schemas["list_folder"]["parameters"]["required"] == []
     assert schemas["read_file"]["parameters"]["properties"]["path"]["type"] == "string"
@@ -268,10 +282,59 @@ def test_weather_only_for_a_city_the_user_named(gate):
     assert "never named 'Mumbai'" in _ungrounded_place(call, "How's the weather in my city?", "")
     assert _ungrounded_place(call, "weather in mumbai please", "") == ""
     assert _ungrounded_place(call, "how's the weather?", "Mumbai") == ""  # the home city
-    assert _ungrounded_place(ToolCall("weather", {"city": "Delhi"}), "दिल्ली में मौसम कैसा है", "") == ""
     assert _ungrounded_place(ToolCall("calculate", {"expression": "1"}), "", "") == ""
 
 
 def test_made_up_arguments_get_a_correction_not_a_refusal(gate):
     out = gate.run(ToolCall("pc_status", {"battery": True}), reason="battery?")
     assert out.startswith("WRONG ARGUMENTS") and "no arguments" in out
+
+
+def test_tool_output_is_masked_and_arguments_unmasked(tmp_path):
+    from orion.app import GatedTools
+    from orion.safety.masking import Masker
+
+    registry = ToolRegistry()
+    seen = {}
+
+    def lookup(number: str) -> str:
+        seen["number"] = number
+        return "Ravi's phone is 9876543210 and OTP is 4821."
+
+    registry.tool(Tier.READ, name="lookup")(lookup)
+    masker = Masker()
+    gate = GatedTools(Gatekeeper(registry, AuditLog(tmp_path / "audit")), masker=masker)
+    placeholder = masker.mask("call 9123456780").split()[-1]
+    out = gate.run(ToolCall("lookup", {"number": placeholder}), reason="")
+    assert seen["number"] == "9123456780"  # the tool got the real value
+    assert "9876543210" not in out and "4821" not in out  # the brain never sees them
+    assert "[phone-2]" in out and "[otp-1]" in out
+
+
+def test_only_relevant_tools_are_offered_when_a_selector_is_set(gate):
+    class Fake:
+        def tools(self, *texts):
+            return {"weather"} if any("rain" in t for t in texts) else set()
+
+    gate.selector = Fake()
+    names = lambda schemas: {s["function"]["name"] for s in schemas}  # noqa: E731
+    assert names(gate.schemas("tell me a joke", "")) == set()  # small talk: no tools
+    assert "pc_status" in names(gate.schemas("how's my battery?", ""))  # keyword router still counts
+    assert (
+        names(gate.schemas("and tomorrow?", "will it rain in Pune?")) == set()
+    )  # weather tool is off in this registry
+    assert {"read_file", "list_folder"} <= names(gate.schemas("what's in my downloads folder", ""))
+    gate.selector = None
+    assert len(names(gate.schemas("tell me a joke", ""))) > 5  # no selector: every tool
+
+
+def test_conversation_passes_the_question_and_the_one_before():
+    from tests.test_conversation import FakeBrain, FakeTools
+
+    tools = FakeTools()
+    conv = __import__("orion.conversation", fromlist=["Conversation"]).Conversation(
+        brain=FakeBrain(["ok"]), tools=tools
+    )
+    conv.ask("will it rain in Pune?")
+    conv.ask("and tomorrow?")
+    assert tools.schema_texts == ("and tomorrow?", "will it rain in Pune?")

@@ -36,12 +36,24 @@ def main() -> int:
     cfg = load_config()
     server, brain = start_brain(cfg)
     gatekeeper = Gatekeeper(build_registry(cfg.tools), AuditLog(LOGS / "evals" / "audit"))
+    # Same tool selection by meaning as the app.
+    from orion.meaning import shared_embedder
+    from orion.tools.selector import ToolSelector
+
+    selector = ToolSelector(shared_embedder().embed)
     results = []
     try:
         for case in load_cases():
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
-            conv = Conversation(brain=brain, name=cfg.assistant.name, user_title=cfg.assistant.user_title, tools=tools)
+            tools.selector = selector
+            conv = Conversation(
+                brain=brain,
+                name=cfg.assistant.name,
+                user_title=cfg.assistant.user_title,
+                tools=tools,
+                mask=tools.masker.mask,  # same masking as the app
+            )
             reply, timing = conv.ask(case.input)
             problems = score(case, reply, timing.first_text, tools_used=tools.used)
             results.append(
