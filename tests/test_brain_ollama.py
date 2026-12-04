@@ -61,3 +61,42 @@ def test_bad_status_raises_brain_error():
     brain = make_brain(lambda r: httpx.Response(500, text="boom"))
     with pytest.raises(BrainError, match="500"):
         list(brain.stream_reply([{"role": "user", "content": "hi"}]))
+
+
+def test_tool_calls_are_yielded_and_tools_are_sent():
+    from orion.brain.base import ToolCall
+
+    sent = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        lines = [
+            {
+                "message": {
+                    "content": "",
+                    "tool_calls": [
+                        {"function": {"name": "weather", "arguments": {"city": "Pune"}}},
+                        {"function": {"name": "pc_status", "arguments": "{}"}},
+                    ],
+                },
+                "done": False,
+            },
+            {"message": {"content": ""}, "done": True},
+        ]
+        return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
+
+    tools = [{"type": "function", "function": {"name": "weather"}}]
+    out = list(make_brain(handler).stream_reply([{"role": "user", "content": "weather?"}], tools=tools))
+    assert out == [ToolCall("weather", {"city": "Pune"}), ToolCall("pc_status", {})]
+    assert sent["tools"] == tools
+
+
+def test_no_tools_key_when_there_are_no_tools():
+    sent = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(200, text=json.dumps({"message": {"content": "hi"}, "done": True}))
+
+    list(make_brain(handler).stream_reply([{"role": "user", "content": "hi"}]))
+    assert "tools" not in sent

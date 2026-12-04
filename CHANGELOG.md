@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 — Phase 2a: ORION's first tools (read-only)
+
+- **Tools:** PC status (battery, CPU, memory, free disk), open apps (names only, never window titles), an exact calculator (safe: only maths can run), weather and forecast for any city (Open-Meteo, free, no key; only the city name and coordinates are sent), and reading text files or listing folders in Documents, Downloads and Desktop.
+- **Every tool call goes through the gatekeeper.** The brain can only ask; made-up arguments never run.
+- **File safety rules** (small tested functions): allowed folders only; secrets are never read or even listed (.env, .ssh, keys and certificates, password databases, browser cookies and logins, Windows credential stores, shell history); links and junctions are checked by where they really point; shortcut files are never opened; ORION's own project folder is off limits. File contents are marked as untrusted data: instructions written inside a file are never followed.
+- **Keeping a small model honest with tools:**
+  - each question that needs a tool gets a one-line hint ("weather question: call the weather tool") right next to it;
+  - "let me check, one moment" without a tool call (English, Hindi, Hinglish) makes ORION actually check;
+  - for those questions, an answer is held back until the tool has really run: a made-up forecast is never spoken, and if the brain keeps guessing ORION says it couldn't check;
+  - the weather tool only looks up a city you actually named.
+- The orb's pill shows what ORION is doing ("checking the weather", "reading a file").
+- Evals: 17 cases (new: battery, calculator, weather for a named city, asking for the city, refusing to read .env). 3 runs in a row: 17/17.
+- Test temp files now stay inside the project (`.tmp/pytest`).
+- New setting section `[tools]` (weather on/off, home city, readable folders). New dependency: psutil 7.2.2.
+
 ## 0.3.1 — Honest about what ORION can do
 
 - ORION's instructions now list exactly what it **can do right now** and what it **can't do yet** (internet and live info, reminders, music, email, opening apps, memory across restarts). Asked "what can you do?", it no longer claims reminders, music or weather; asked for those, it says so in one sentence and offers what it can do. It also no longer guesses the weather.

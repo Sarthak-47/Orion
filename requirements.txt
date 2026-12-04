@@ -12,3 +12,5 @@ nvidia-cublas-cu12==12.9.2.10
 nvidia-cudnn-cu12==9.29.0.40
 # The orb window (Qt widgets only, no web engine).
 PySide6-Essentials==6.12.1
+# PC status (battery, CPU, memory, disks, processes).
+psutil==7.2.2

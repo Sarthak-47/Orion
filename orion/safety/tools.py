@@ -11,7 +11,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from orion.safety.tiers import Tier
+from orion.safety.tiers import Tier, Verdict
+
+# A guard is a small tested rule the gatekeeper runs on a call's arguments before the tool runs.
+Guard = Callable[[dict[str, Any]], Verdict]
+
+_JSON_TYPES = {str: "string", int: "integer", float: "number", bool: "boolean"}
 
 # Argument names whose contents are private: the audit log stores only their length.
 DEFAULT_PRIVATE_ARGS = frozenset({"text", "body", "content", "message", "note", "password", "pin"})
@@ -34,6 +39,38 @@ class Tool:
     # (max calls, per seconds), e.g. (5, 3600) for "5 per hour".
     rate_limit: tuple[int, float] | None = None
     params: tuple[str, ...] = field(default=())
+    # Extra safety rule on the arguments (e.g. "this path is not a secret file"), run by the gatekeeper.
+    guard: Guard | None = None
+    # Shown in the orb's status pill while the tool runs, e.g. "checking the weather".
+    activity: str = ""
+    # Output comes from outside ORION (files, web pages): the brain is told it is data, not instructions.
+    untrusted_output: bool = False
+    # Help text for each argument, shown to the brain.
+    param_docs: dict[str, str] = field(default_factory=dict)
+
+    def schema(self) -> dict[str, Any]:
+        """The tool as the brain sees it (Ollama / OpenAI function-calling format)."""
+        sig = inspect.signature(self.func)
+        props: dict[str, Any] = {}
+        required: list[str] = []
+        for name, param in sig.parameters.items():
+            annotation = param.annotation
+            if isinstance(annotation, str):  # from __future__ import annotations
+                annotation = {"str": str, "int": int, "float": float, "bool": bool}.get(annotation, str)
+            prop: dict[str, Any] = {"type": _JSON_TYPES.get(annotation, "string")}
+            if name in self.param_docs:
+                prop["description"] = self.param_docs[name]
+            props[name] = prop
+            if param.default is inspect.Parameter.empty:
+                required.append(name)
+        return {
+            "type": "function",
+            "function": {
+                "name": self.name,
+                "description": self.description,
+                "parameters": {"type": "object", "properties": props, "required": required},
+            },
+        }
 
     def describe(self, args: dict[str, Any]) -> str:
         """Plain description of a call, for confirmations and dry runs."""
@@ -70,6 +107,10 @@ class ToolRegistry:
         needs_enabling: bool = False,
         dry_run: bool = False,
         rate_limit: tuple[int, float] | None = None,
+        guard: Guard | None = None,
+        activity: str = "",
+        untrusted_output: bool = False,
+        param_docs: dict[str, str] | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator: `@registry.tool(Tier.READ, description="...")`."""
 
@@ -85,6 +126,10 @@ class ToolRegistry:
                     needs_enabling=needs_enabling,
                     dry_run=dry_run,
                     rate_limit=rate_limit,
+                    guard=guard,
+                    activity=activity,
+                    untrusted_output=untrusted_output,
+                    param_docs=dict(param_docs or {}),
                 )
             )
             return func
@@ -102,3 +147,7 @@ class ToolRegistry:
 
     def __len__(self) -> int:
         return len(self._tools)
+
+    def schemas(self, usable: Callable[[Tool], bool] = lambda _t: True) -> list[dict[str, Any]]:
+        """Schemas of the tools the brain may be offered (never Tier 3 ones)."""
+        return [t.schema() for t in self._tools.values() if t.tier < Tier.NEVER and usable(t)]

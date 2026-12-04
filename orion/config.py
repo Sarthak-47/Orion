@@ -65,6 +65,13 @@ class UiConfig:
 
 
 @dataclass
+class ToolsConfig:
+    weather: bool = True  # uses Open-Meteo over the internet (free, no key)
+    home_city: str = ""  # empty: ORION asks which city
+    read_folders: list[str] = field(default_factory=list)  # empty: Documents, Downloads, Desktop
+
+
+@dataclass
 class Config:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
@@ -72,6 +79,7 @@ class Config:
     tts: TtsConfig = field(default_factory=TtsConfig)
     input: InputConfig = field(default_factory=InputConfig)
     ui: UiConfig = field(default_factory=UiConfig)
+    tools: ToolsConfig = field(default_factory=ToolsConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

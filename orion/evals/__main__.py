@@ -10,10 +10,24 @@ import json  # noqa: E402
 import sys  # noqa: E402
 from datetime import datetime  # noqa: E402
 
-from orion.app import start_brain  # noqa: E402
+from orion.app import GatedTools, start_brain  # noqa: E402
 from orion.config import load_config  # noqa: E402
 from orion.conversation import Conversation  # noqa: E402
 from orion.evals import load_cases, score, summarize  # noqa: E402
+from orion.safety import AuditLog, Gatekeeper  # noqa: E402
+from orion.tools import build_registry  # noqa: E402
+
+
+class RecordingTools(GatedTools):
+    """ORION's real tools through the real gatekeeper, remembering which ones were used."""
+
+    def __init__(self, gatekeeper: Gatekeeper) -> None:
+        super().__init__(gatekeeper)
+        self.used: list[str] = []
+
+    def run(self, call, reason: str, context: str = "") -> str:
+        self.used.append(call.name)
+        return super().run(call, reason, context)
 
 
 def main() -> int:
@@ -21,19 +35,22 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")
     cfg = load_config()
     server, brain = start_brain(cfg)
+    gatekeeper = Gatekeeper(build_registry(cfg.tools), AuditLog(LOGS / "evals" / "audit"))
     results = []
     try:
         for case in load_cases():
             # A fresh conversation per case, so cases don't influence each other.
-            conv = Conversation(brain=brain, name=cfg.assistant.name, user_title=cfg.assistant.user_title)
+            tools = RecordingTools(gatekeeper)
+            conv = Conversation(brain=brain, name=cfg.assistant.name, user_title=cfg.assistant.user_title, tools=tools)
             reply, timing = conv.ask(case.input)
-            problems = score(case, reply, timing.first_text)
+            problems = score(case, reply, timing.first_text, tools_used=tools.used)
             results.append(
                 {
                     "id": case.id,
                     "input": case.input,
                     "reply": reply,
                     "first_text": timing.first_text,
+                    "tools": tools.used,
                     "problems": problems,
                 }
             )

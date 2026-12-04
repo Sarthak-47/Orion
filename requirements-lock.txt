@@ -33,6 +33,7 @@ packaging==26.4
 phonemizer==3.6.0
 pluggy==1.7.0
 protobuf==7.36.2
+psutil==7.2.2
 pycparser==3.12
 Pygments==2.21.0
 pynput==1.8.2

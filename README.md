@@ -9,7 +9,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 1a: talk and hear back.** Hold a key, speak in English, Hindi or Hinglish, and ORION answers aloud.
 - ✅ **Phase 1b: safety core.** Every action goes through a gatekeeper (safe / ask / block), everything is logged privately, a watchdog restarts the brain if it crashes, and an evaluation suite checks ORION's answers.
 - ✅ **Phase 1c: the orb.** A small always-on-top pixel orb shows what ORION is doing (listening, thinking, speaking, Quiet mode) and reacts to your voice and ORION's; clicks pass through it. Ctrl+Alt+J opens a box to type instead of speaking.
-- Next: **Phase 2**, read-only tools (info, PC stats, reading files and the screen).
+- ✅ **Phase 2a: first tools.** Battery and PC status, open apps, an exact calculator, weather for any city, and reading files in Documents / Downloads / Desktop. Secrets (.env, .ssh, keys, browser logins) are always blocked, and every tool call goes through the gatekeeper.
+- Next: **Phase 2b**, instant commands ("volume badha do"), masking private details, reading the screen.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 

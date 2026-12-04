@@ -111,6 +111,13 @@ class Gatekeeper:
         unexpected = set(request.args) - set(tool.params)
         if unexpected:
             return Verdict.block(f"Unexpected argument(s) for {tool.name}: {sorted(unexpected)}.")
+        if tool.guard is not None:
+            try:
+                guarded = tool.guard(request.args)
+            except Exception as exc:  # a broken rule must fail closed
+                return Verdict.block(f"Safety check failed: {exc}")
+            if guarded.level != Level.SAFE:
+                return guarded
         if tool.rate_limit and not self.limiter.allow(tool.name, *tool.rate_limit):
             limit, window = tool.rate_limit
             return Verdict.block(f"{tool.name} is limited to {limit} times per {_window(window)}.")
@@ -121,6 +128,10 @@ class Gatekeeper:
             names = ", ".join(sorted(tainted))
             return Verdict.ask(f"The {names} came from an email or web page, not from you.")
         return Verdict.safe()
+
+    def usable(self, tool: Tool) -> bool:
+        """Whether a tool may be offered to the brain at all (not off, not Tier 3)."""
+        return tool.tier < Tier.NEVER and (not tool.needs_enabling or tool.name in self.enabled_abilities)
 
     def run(self, request: ActionRequest) -> ActionResult:
         """Check, confirm if needed, run, and log every step."""

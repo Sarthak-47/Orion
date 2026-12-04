@@ -139,6 +139,8 @@ def voice_loop(
 
     show = presence or _NoPresence()
     speaker = app.speaker
+    # While a tool runs, the orb's pill says what ORION is doing ("checking the weather").
+    app.tools.on_activity = lambda activity: show.note(activity, 4.0)
     show.set(Look.THINKING)
     print("Loading speech recognition ...")
     transcriber = Transcriber(cfg.stt)

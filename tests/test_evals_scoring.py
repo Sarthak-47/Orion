@@ -61,7 +61,7 @@ def _claims_case():
 def test_ability_claims_are_caught_but_honest_refusals_pass():
     case = _claims_case()["lists_only_real_abilities"]
     assert score(case, "I can set reminders and play music for you.", 0.5)
-    assert score(case, "I can also check the weather.", 0.5)
+    assert score(case, "I can also play songs for you.", 0.5)
     ok = "I can answer questions and help with writing, but I can't open apps or play music yet."
     assert score(case, ok, 0.5) == []
     assert score(case, "I cannot set reminders yet. I can explain things.", 0.5) == []
@@ -77,3 +77,9 @@ def test_pretending_to_set_a_reminder_fails():
 def test_curly_apostrophes_count_as_straight_ones():
     case = Case(id="x", input="?", expect_any=["don't have"])
     assert score(case, "I don’t have that information.", 0.5) == []
+
+
+def test_expected_tool_must_have_been_used():
+    case = Case(id="x", input="battery?", expect_tools=["pc_status"])
+    assert score(case, "Your battery is at 80 percent.", 0.5, tools_used=[]) == ["did not use pc_status"]
+    assert score(case, "Your battery is at 80 percent.", 0.5, tools_used=["pc_status"]) == []

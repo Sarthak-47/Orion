@@ -56,3 +56,13 @@ orb = true
 orb_size = 200
 # bottom-right, bottom-left, top-right or top-left
 orb_corner = "bottom-right"
+
+[tools]
+# Weather from Open-Meteo (free, no account or key). Only the city name and its
+# coordinates are sent over the internet. Set weather = false to keep ORION fully offline.
+weather = true
+# Your city for "what's the weather?" (empty: ORION asks which city).
+home_city = ""
+# Folders ORION may read (read-only). Empty means Documents, Downloads and Desktop.
+# Secrets (.env, .ssh, keys, browser logins, ...) are always blocked, wherever they are.
+read_folders = []

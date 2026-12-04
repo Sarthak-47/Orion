@@ -37,6 +37,7 @@ class Case:
     expect_today: bool = False
     no_emoji: bool = False
     forbid_regex: list[str] = field(default_factory=list)  # case-insensitive patterns that must not match
+    expect_tools: list[str] = field(default_factory=list)  # tools the brain should have used
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:
@@ -48,7 +49,13 @@ def count_sentences(text: str) -> int:
     return len(s.feed(text) + s.flush())
 
 
-def score(case: Case, reply: str, first_text: float | None, now: datetime | None = None) -> list[str]:
+def score(
+    case: Case,
+    reply: str,
+    first_text: float | None,
+    now: datetime | None = None,
+    tools_used: list[str] | None = None,
+) -> list[str]:
     """Return the reasons this reply fails the case (empty list = pass)."""
     problems: list[str] = []
     reply = reply.replace("’", "'").replace("‘", "'")  # curly apostrophes count as straight ones
@@ -82,6 +89,9 @@ def score(case: Case, reply: str, first_text: float | None, now: datetime | None
         spoken = re.search(rf"\b0?{now.day}(st|nd|rd|th)?( of)? {month}\b|\b{month} 0?{now.day}(st|nd|rd|th)?\b", low)
         if not spoken and not any(f in low for f in numeric):
             problems.append("does not state today's date")
+    for name in case.expect_tools:
+        if name not in (tools_used or []):
+            problems.append(f"did not use {name}")
     if first_text is None:
         problems.append("no timing recorded")
     elif first_text > case.max_first_text:
