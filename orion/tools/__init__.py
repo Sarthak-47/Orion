@@ -9,13 +9,17 @@ from orion.paths import CONFIG, DATA, LOGS, MODELS, ROOT
 from orion.safety import Tier, ToolRegistry
 from orion.tools.apps import AppControl
 from orion.tools.calc import calculate
+from orion.tools.documents import Documents
 from orion.tools.files import FileReader, default_folders
 from orion.tools.media import next_track, play_pause, previous_track
 from orion.tools.pc import pc_status, running_apps
 from orion.tools.reminders import Reminders
+from orion.tools.routines import Routines
 from orion.tools.screen import read_screen
+from orion.tools.typist import Typist
 from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_status, volume_up
 from orion.tools.weather import WeatherService
+from orion.tools.web import Web
 
 
 def build_registry(
@@ -24,6 +28,7 @@ def build_registry(
     protected: list[Path] | None = None,
     reminders: Reminders | None = None,
     apps: AppControl | None = None,
+    routines: Routines | None = None,
 ) -> ToolRegistry:
     """All tools. `protected`: folders never read (default: ORION's own project, data, logs, models, config).
     `reminders` / `apps`: pass your own (tests); by default they are created here."""
@@ -108,6 +113,7 @@ def build_registry(
             "what": "What to remind the user of, in their words.",
             "at_time": "A clock time like '18:30' or '6 pm' (today, or tomorrow if passed). Empty if using minutes.",
             "minutes_from_now": "Or: how many minutes from now. 0 if using at_time.",
+            "repeat": "Optional: 'every day', 'weekdays', 'weekends', 'weekly' or 'every 2 hours'. Empty for once.",
         },
     )(reminders.set_reminder)
     registry.tool(Tier.READ, name="list_reminders", activity="checking reminders")(reminders.list_reminders)
@@ -118,4 +124,73 @@ def build_registry(
         param_docs={"which": "Its number, words from it, or 'all'."},
     )(reminders.cancel_reminder)
     registry.services["reminders"] = reminders
+
+    # Typing into the app in front (Tier 1). Never into terminals, password boxes or ORION itself;
+    # never presses Enter. "text" is sensitive: if it came from a file or the screen, you confirm first.
+    typist = Typist(apps=apps)
+    registry.tool(
+        Tier.LOCAL,
+        name="type_text",
+        activity="typing",
+        sensitive_args=frozenset({"text"}),
+        param_docs={
+            "text": "Exactly what to type.",
+            "app": "Optional: the app to type into (brought to the front first), e.g. 'Notepad'.",
+        },
+    )(typist.type_text)
+
+    # Websites and searches in the browser (Tier 1, needs the internet switch).
+    web = Web()
+    registry.tool(
+        Tier.LOCAL,
+        name="open_website",
+        activity="opening a website",
+        needs_internet=True,
+        sensitive_args=frozenset({"url"}),
+        param_docs={"url": "A site name ('YouTube', 'Gmail') or address ('example.com')."},
+    )(web.open_website)
+    registry.tool(
+        Tier.LOCAL,
+        name="search",
+        activity="searching",
+        needs_internet=True,
+        param_docs={
+            "query": "What to search for.",
+            "where": "youtube, google, wikipedia, maps, amazon or spotify (default google).",
+        },
+    )(web.search)
+
+    # Routines (Tier 1): saved lists of instant commands, run with one phrase ("study mode").
+    routines = routines or Routines()
+    registry.tool(
+        Tier.LOCAL,
+        name="save_routine",
+        activity="saving a routine",
+        param_docs={
+            "name": "The routine's name, e.g. 'study mode'.",
+            "steps": "Its steps as short commands separated by ';', e.g. 'open vs code; set the volume to 30'.",
+        },
+    )(routines.save_routine)
+    registry.tool(
+        Tier.LOCAL, name="run_routine", activity="running a routine", param_docs={"name": "The routine's name."}
+    )(routines.run_routine)
+    registry.tool(Tier.READ, name="list_routines", activity="checking routines")(routines.list_routines)
+    registry.tool(
+        Tier.LOCAL, name="delete_routine", activity="deleting a routine", param_docs={"name": "The routine's name."}
+    )(routines.delete_routine)
+    registry.services["routines"] = routines
+
+    # Documents (Tier 1): new PowerPoint/Word/PDF files in ORION's output folder, never overwriting.
+    documents = Documents()
+    registry.tool(
+        Tier.LOCAL,
+        name="create_document",
+        activity="writing a document",
+        param_docs={
+            "kind": "pptx (PowerPoint), docx (Word) or pdf.",
+            "title": "The document's title.",
+            "content": "The full content: '# Heading' starts a slide/section, '- point' is a bullet, other lines are "
+            "paragraphs. Write real content (4-8 slides or sections), not placeholders.",
+        },
+    )(documents.create_document)
     return registry

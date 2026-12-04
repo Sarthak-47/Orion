@@ -42,6 +42,8 @@ def main() -> int:
         build_registry(cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json")),
         AuditLog(LOGS / "evals" / "audit"),
         internet_allowed=lambda: True,
+        # Actions only say what they would do: an eval never opens, types, closes or creates anything.
+        pretend_actions=True,
     )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder

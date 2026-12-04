@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 — Phase 3b: typing, websites and searches, repeating reminders, routines, documents
+
+- **Typing into apps:** "open Notepad and type: buy milk". Never into terminals (typed text could run as a command), password boxes or ORION's own windows; Enter is never pressed on its own (line breaks are Shift+Enter, so nothing is sent or submitted). With an app named, typing only starts once that app is really in front.
+- **Websites and searches** (need the internet switch): "open YouTube", "go to github.com", "search YouTube for the GTA 6 trailer", "play Hum Nawa Mere on Spotify" (opens Spotify's search; you press play). Only plain http(s) addresses are opened, never files, scripts or trick links, and file names like notes.txt are never taken for websites.
+- **Repeating reminders:** "every day", "weekdays", "weekends", "weekly", "every 2 hours". Weekday reminders skip the weekend; ones missed while ORION was off are mentioned once, not piled up.
+- **Routines:** "create a routine called study mode: open VS Code, set the volume to 30, close Spotify", then just say "study mode". Every step must be an instant command ORION knows (checked when saving) and still goes through the gatekeeper and voice check. Saved in data/routines.json.
+- **Documents:** "make a PowerPoint on black holes" creates a real .pptx/.docx/.pdf in the project's output\ folder (git-ignored) and opens it; never overwrites (adds "(2)").
+- **Untrusted-data marking (CaMeL-style, first step):** text to type or a web address that appeared in a file or on the screen (not from you) needs your confirmation.
+- **Safety fix:** closing an app only ever touches real app windows; the desktop window (where "close" would open the Shut Down dialog), the taskbar, menus and pop-ups are never matched.
+- **Pretend mode** in the gatekeeper; the evals use it, so an eval never opens, types, closes or creates anything. Evals: 24 cases (new: PowerPoint, YouTube search, typing, repeating reminder).
+- Reply cap raised to 1500 tokens so documents written by the brain fit (still stops a runaway).
+- New dependencies (venv only): python-pptx 1.0.2, python-docx 1.2.0, fpdf2 2.9.0.
+
 ## 0.7.0 — Phase 3a: your voice, apps, media, reminders
 
 - **Voice ID (speaker verification, SpeechBrain ECAPA on the CPU):** `python -m orion --enroll` (about 30 seconds) saves your voiceprint to `data/voiceprint.npy` (never committed). After that, other voices can still chat and ask questions, but only yours can make ORION act (Tier 1) or let it go online. Typed requests always count as yours. Checked in parallel with speech recognition, so it adds no delay. `--forget-voice` deletes the voiceprint.

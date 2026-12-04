@@ -16,6 +16,7 @@ CACHE = ROOT / ".cache"
 TMP = ROOT / ".tmp"
 MODELS = ROOT / "models"
 DATA = ROOT / "data"
+OUTPUT = ROOT / "output"  # documents ORION creates for you (git-ignored)
 LOGS = ROOT / "logs"
 CONFIG = ROOT / "config"
 

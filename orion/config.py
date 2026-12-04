@@ -17,7 +17,7 @@ class BrainConfig:
     port: int = 11435
     ollama_exe: str = ""
     context_tokens: int = 4096
-    max_reply_tokens: int = 600  # about 450 words: plenty for a spoken answer
+    max_reply_tokens: int = 1500  # spoken answers are short; documents written by the brain need room
     keep_alive: int | str = "30m"
     history_turns: int = 10
 

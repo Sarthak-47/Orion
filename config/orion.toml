@@ -11,8 +11,8 @@ port = 11435
 ollama_exe = ""
 # 4096 fits next to Whisper in 8 GB of GPU memory; 8192 does not.
 context_tokens = 4096
-# Hard cap on one reply's length, so a model stuck repeating itself stops (about 450 words).
-max_reply_tokens = 600
+# Hard cap on one reply's length (incl. a document's content), so a model stuck repeating itself stops.
+max_reply_tokens = 1500
 # How long the model stays loaded after the last request ("30m"), so it frees memory when idle.
 # -1 keeps it loaded forever (no cold starts, but holds ~5 GB the whole time).
 keep_alive = "30m"

@@ -119,6 +119,27 @@ def _get_start_apps() -> list[App]:
 # -- windows ------------------------------------------------------------------------
 
 
+# Shell windows that belong to explorer.exe but are Windows itself. Sending "close" to the desktop
+# (Progman) opens the Shut Down dialog, so these are never matched.
+_SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow"}
+_GW_OWNER = 4
+_GWL_EXSTYLE = -20
+_WS_EX_TOOLWINDOW = 0x00000080
+
+
+def _is_app_window(user32, hwnd: int) -> bool:
+    """A real app window (the kind that gets a taskbar button): not owned, not a tool window, not the shell."""
+    import ctypes
+
+    cls = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, cls, 64)
+    if cls.value in _SHELL_CLASSES:
+        return False
+    if user32.GetWindow(hwnd, _GW_OWNER):
+        return False  # dialogs and pop-ups belong to another window
+    return not user32.GetWindowLongW(hwnd, _GWL_EXSTYLE) & _WS_EX_TOOLWINDOW
+
+
 def _windows_of(app_name: str) -> list[int]:
     """Visible top-level windows that belong to this app (matched by process name or window title)."""
     if sys.platform != "win32":
@@ -137,6 +158,8 @@ def _windows_of(app_name: str) -> list[int]:
     def visit(hwnd, _lparam):
         if not user32.IsWindowVisible(hwnd) or user32.GetWindowTextLengthW(hwnd) == 0:
             return True
+        if not _is_app_window(user32, hwnd):
+            return True  # menus, pop-ups, tool windows, the desktop and the taskbar are never touched
         pid = wintypes.DWORD()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
         try:

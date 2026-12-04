@@ -167,8 +167,14 @@ def gate(folders, tmp_path):
     cfg = ToolsConfig(read_folders=[str(root / "Documents"), str(root / "Downloads")])
     # Test folders live inside the project (.tmp), which ORION normally refuses to read.
     from orion.tools.reminders import Reminders
+    from orion.tools.routines import Routines
 
-    registry = build_registry(cfg, protected=[], reminders=Reminders(path=tmp_path / "reminders.json"))
+    registry = build_registry(
+        cfg,
+        protected=[],
+        reminders=Reminders(path=tmp_path / "reminders.json"),
+        routines=Routines(path=tmp_path / "routines.json"),
+    )
     return GatedTools(Gatekeeper(registry, AuditLog(tmp_path / "audit")))
 
 
@@ -230,6 +236,14 @@ def test_schemas_list_every_usable_tool_with_parameters(gate):
         "set_reminder",
         "list_reminders",
         "cancel_reminder",
+        "type_text",
+        "open_website",
+        "search",
+        "save_routine",
+        "run_routine",
+        "list_routines",
+        "delete_routine",
+        "create_document",
     }
     assert schemas["set_volume"]["parameters"]["properties"]["percent"]["type"] == "integer"
     assert schemas["calculate"]["parameters"]["required"] == ["expression"]
@@ -349,3 +363,15 @@ def test_conversation_passes_the_question_and_the_one_before():
     conv.ask("will it rain in Pune?")
     conv.ask("and tomorrow?")
     assert tools.schema_texts == ("and tomorrow?", "will it rain in Pune?")
+
+
+def test_pretend_mode_never_acts_but_still_reads(tmp_path):
+    from orion.safety import ActionRequest
+
+    acted = []
+    registry = ToolRegistry()
+    registry.tool(Tier.LOCAL, name="open_it")(lambda: acted.append(1) or "opened")
+    registry.tool(Tier.READ, name="look")(lambda: "looked")
+    gk = Gatekeeper(registry, AuditLog(tmp_path / "audit"), pretend_actions=True)
+    assert "pretend mode" in gk.run(ActionRequest("open_it")).output and acted == []
+    assert gk.run(ActionRequest("look")).output == "looked"

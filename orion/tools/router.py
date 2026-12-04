@@ -54,6 +54,22 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         re.compile(r"\b(pause|resume|next (song|track)|previous (song|track)|skip (this|the) (song|track))\b", re.I),
         "Use play_pause, next_track or previous_track for this.",
     ),
+    (
+        re.compile(r"\b(type|write|enter)\b.{0,40}\b(in|into|on)\b|\btype (this|that|it|out)\b", re.IGNORECASE),
+        "Use type_text for this (it types into an app; open or name the app first).",
+    ),
+    (
+        re.compile(r"\b(youtube|google|search|look up|website|browser|wikipedia|\w+\.(com|in|org|net|io))\b", re.I),
+        "Use search or open_website for this (they open it in the browser).",
+    ),
+    (
+        re.compile(r"\broutines?\b", re.IGNORECASE),
+        "Use save_routine, run_routine, list_routines or delete_routine for this.",
+    ),
+    (
+        re.compile(r"\b(ppt|pptx|powerpoint|presentation|slides|word document|docx|pdf)\b", re.IGNORECASE),
+        "Use create_document for this: write the full content yourself, then call it.",
+    ),
 ]
 
 # The brain promising to look something up (without having called a tool).
@@ -67,7 +83,8 @@ PROMISE = re.compile(
 
 _TOOL_NAMES = re.compile(
     r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen|set_reminder|set_timer"
-    r"|list_reminders|cancel_reminder|open_app|close_app|switch_to_app|play_pause|next_track|previous_track)\b"
+    r"|list_reminders|cancel_reminder|open_app|close_app|switch_to_app|play_pause|next_track|previous_track"
+    r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document)\b"
 )
 
 

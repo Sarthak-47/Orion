@@ -13,7 +13,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 2b: instant commands, masking, screen.** "Turn it up a bit" or "mute" runs instantly without the brain; phone, card, OTP, Aadhaar and PAN numbers are hidden from the brain; Ctrl+Alt+W or "what's on my screen?" reads the window in front. ORION is now English-only.
 - ✅ **Phase 2c: self-check, power modes, "What ORION sees", internet switch.** `--check` / Ctrl+Alt+F11 checks everything and offers fixes; speech recognition moves to the CPU when GPU memory is low, a game runs, or on battery; Ctrl+Alt+F12 shows exactly what the brain got; an internet switch: off to begin with, ORION asks before going online, and "turn on the internet" / "go offline" flips it.
 - ✅ **Phase 3a: your voice, apps, media, reminders.** After `python -m orion --enroll`, only your voice can make ORION act or go online. "Open Spotify", "close Chrome", "pause", "next song", "set a timer for 10 minutes", "remind me to call mom at 6 pm".
-- Next: **Phase 3b**, typing into apps, opening websites and YouTube searches, routines, documents.
+- ✅ **Phase 3b: typing, websites, routines, documents.** "Type 'buy milk' into Notepad", "search YouTube for ...", "remind me every weekday at 9", routines like "study mode", and "make a PowerPoint on black holes" (saved in `output\`).
+- Next: **Phase 3c**, tray and panel, cursor mode, status capsule, show/hide shortcut, ask about an area, hidden from screen capture.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 

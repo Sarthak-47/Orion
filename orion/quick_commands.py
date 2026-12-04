@@ -31,6 +31,11 @@ _TIMER = re.compile(
     re.I,
 )
 
+_PLACES = r"(youtube|google|wikipedia|spotify|amazon|maps)"
+_SEARCH_ON = re.compile(rf"^{_POLITE}(?:search|look up|find)\s+(?:on\s+)?{_PLACES}\s+for\s+(.+?){_END}", re.I)
+_SEARCH_X_ON = re.compile(rf"^{_POLITE}(?:search(?:\s+for)?|look up|find|play)\s+(.+?)\s+on\s+{_PLACES}{_END}", re.I)
+_OPEN_SITE = re.compile(rf"^{_POLITE}(?:open|go to)\s+(?:the\s+)?([\w.\- ]+?)(?:\s+website)?{_END}", re.I)
+
 _APP_TOOLS = {
     "open": "open_app",
     "launch": "open_app",
@@ -74,10 +79,23 @@ def match(text: str, is_app: Callable[[str], bool] = lambda _n: False) -> Quick 
         return Quick("next_track", reply="Next one, sir.")
     if _PREVIOUS.match(text):
         return Quick("previous_track", reply="Previous one, sir.")
+    m = _SEARCH_ON.match(text)
+    if m:
+        return Quick("search", {"query": m.group(2).strip(), "where": m.group(1).lower()})
+    m = _SEARCH_X_ON.match(text)
+    if m:
+        return Quick("search", {"query": m.group(1).strip(), "where": m.group(2).lower()})
     m = _APP.match(text)
     if m:
         name = m.group(2)
         # Only a real Start-menu app ("open spotify"), not "open the file notes.txt" or "start a timer".
         if is_app(name):
             return Quick(_APP_TOOLS[m.group(1).lower()], {"name": name})
+    m = _OPEN_SITE.match(text)
+    if m:
+        from orion.tools.web import SITES, looks_like_site
+
+        site = m.group(1).strip().lower()
+        if site.removesuffix(".com") in SITES or looks_like_site(site):
+            return Quick("open_website", {"url": site})
     return None

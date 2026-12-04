@@ -79,6 +79,7 @@ class Gatekeeper:
         limiter: RateLimiter | None = None,
         enabled_abilities: set[str] | None = None,
         internet_allowed: Callable[[], bool] = lambda: False,
+        pretend_actions: bool = False,
     ) -> None:
         self.registry = registry
         self.audit = audit
@@ -87,6 +88,8 @@ class Gatekeeper:
         self.enabled_abilities = set(enabled_abilities or ())
         # The internet switch (plus a one-request "yes"). Off unless the app says otherwise.
         self.internet_allowed = internet_allowed
+        # Pretend mode (evals, tests): every action (Tier 1+) only says what it would do; reading still runs.
+        self.pretend_actions = pretend_actions
         self._halted = threading.Event()
 
     # -- kill switch -------------------------------------------------------
@@ -172,7 +175,7 @@ class Gatekeeper:
             if self.halted:  # kill switch pressed while the user was deciding
                 return ActionResult(Status.BLOCKED, reason="ORION is stopped (kill switch).")
 
-        if tool.dry_run:
+        if tool.dry_run or (self.pretend_actions and tool.tier >= Tier.LOCAL):
             text = f"Would run {tool.describe(request.args)} (pretend mode)."
             self.audit.record("dry_run", tool=tool.name, args=logged_args)
             return ActionResult(Status.DRY_RUN, output=text)

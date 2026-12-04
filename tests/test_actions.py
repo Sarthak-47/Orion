@@ -187,3 +187,118 @@ def test_extra_words_around_app_names(apps):
     ac, _ = apps
     for said in ("my chrome tab", "the chrome browser", "chrome tabs", "the spotify app"):
         assert ac.catalog.find(said) is not None, said
+
+
+@pytest.mark.parametrize(
+    "said, code",
+    [
+        ("every day", "daily"),
+        ("weekdays", "weekdays"),
+        ("every weekday", "weekdays"),
+        ("weekends", "weekends"),
+        ("weekly", "weekly"),
+        ("every 2 hours", "every:120"),
+        ("every 30 minutes", "every:30"),
+        ("every hour", "every:60"),
+        ("", ""),
+    ],
+)
+def test_repeat_phrases(said, code):
+    from orion.tools.reminders import parse_repeat
+
+    assert parse_repeat(said) == code
+
+
+def test_bad_or_too_frequent_repeats_are_refused():
+    from orion.tools.reminders import parse_repeat
+
+    assert parse_repeat("every 1 minute") is None and parse_repeat("sometimes") is None
+
+
+def test_weekday_reminder_skips_the_weekend_and_repeats(rem):
+    from datetime import datetime as dt
+
+    r, clock, fired, _ = rem
+    clock.t = dt(2026, 12, 4, 17, 0).timestamp()  # a Friday
+    assert "repeating on weekdays" in r.set_reminder("stand-up", at_time="9 am", repeat="weekdays")
+    assert dt.fromtimestamp(r._items[0].due) == dt(2026, 12, 7, 9, 0)  # Saturday 9 am skipped -> Monday
+    clock.t = dt(2026, 12, 7, 9, 0, 1).timestamp()
+    r.check_due()
+    assert len(fired) == 1 and dt.fromtimestamp(r._items[0].due) == dt(2026, 12, 8, 9, 0)  # back on Tuesday
+
+
+def test_hourly_repeat_after_orion_was_off_skips_to_the_next_future_time(rem):
+    r, clock, fired, _ = rem
+    start = clock.t
+    r.set_reminder("drink water", repeat="every 2 hours")
+    clock.t = start + 7 * 3600  # off for 7 hours
+    r.check_due(missed=True)
+    assert len(fired) == 1  # mentioned once, not three times
+    assert r._items[0].due == start + 8 * 3600
+
+
+# -- routines -------------------------------------------------------------------------
+
+
+@pytest.fixture
+def routines(tmp_path):
+    from orion.tools.routines import Routines
+
+    ran = []
+    known = {"open vs code", "set the volume to 30", "close spotify", "pause the music"}
+    r = Routines(
+        path=tmp_path / "routines.json",
+        understands=lambda step: step.lower() in known,
+        run_step=lambda step: ran.append(step) or "done",
+    )
+    return r, ran
+
+
+def test_save_and_run_a_routine(routines):
+    r, ran = routines
+    msg = r.save_routine("Study Mode", "open VS Code, set the volume to 30 and close Spotify")
+    assert "Saved the study mode routine (3 steps)" in msg
+    assert "Ran the study mode routine" in r.run_routine("study mode")
+    assert ran == ["open VS Code", "set the volume to 30", "close Spotify"]
+
+
+def test_unknown_steps_are_refused_when_saving(routines):
+    r, _ = routines
+    msg = r.save_routine("chaos", "open vs code; delete my files")
+    assert msg.startswith("Not saved") and "delete my files" in msg
+    assert r.names() == []
+
+
+def test_phrases_that_run_a_routine(routines):
+    r, _ = routines
+    r.save_routine("study mode", "pause the music")
+    for said in ("study mode", "Start study mode", "run my study mode routine", "please activate study mode"):
+        assert r.find(said) == "study mode", said
+    assert r.find("what is study mode") is None
+
+
+def test_routines_persist_and_delete(routines, tmp_path):
+    from orion.tools.routines import Routines
+
+    r, _ = routines
+    r.save_routine("focus", "pause the music")
+    again = Routines(path=tmp_path / "routines.json")
+    assert again.names() == ["focus"]
+    assert "Deleted" in again.delete_routine("focus") and again.names() == []
+
+
+def test_a_routine_runs_through_the_gatekeeper_and_needs_your_voice(make_app):  # noqa: F811
+    from orion.app import ONLY_OWNER
+    from orion.safety import Tier
+    from orion.tools.routines import Routines
+
+    app = make_app([])
+    pressed = []
+    app.registry.tool(Tier.LOCAL, name="play_pause")(lambda: pressed.append(1) or "Pressed play/pause.")
+    routines = Routines(path=app.audit.folder / "routines.json")
+    app.registry.tool(Tier.LOCAL, name="run_routine")(routines.run_routine)
+    app.routines = routines
+    routines.understands, routines.run_step = app._step_understood, app._run_step
+    assert "Saved" in routines.save_routine("quiet time", "pause the music")
+    assert "Ran the quiet time routine" in app.ask("quiet time")[0] and pressed == [1]
+    assert app.ask("quiet time", verified=False)[0] == ONLY_OWNER and pressed == [1]

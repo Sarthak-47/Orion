@@ -29,14 +29,73 @@ class Reminder:
     text: str
     due: float  # epoch seconds
     kind: str = "reminder"  # or "timer"
+    repeat: str = ""  # "", "daily", "weekdays", "weekends", "weekly", or "every:<minutes>"
 
     def when(self, now: float) -> str:
         due = datetime.fromtimestamp(self.due)
         left = self.due - now
         if left < 3600:
-            return f"in {max(1, round(left / 60))} min ({due:%I:%M %p})"
-        day = "today" if due.date() == datetime.fromtimestamp(now).date() else f"{due:%a %d %b}"
-        return f"{day} at {due:%I:%M %p}"
+            text = f"in {max(1, round(left / 60))} min ({due:%I:%M %p})"
+        else:
+            day = "today" if due.date() == datetime.fromtimestamp(now).date() else f"{due:%a %d %b}"
+            text = f"{day} at {due:%I:%M %p}"
+        return text + (f", repeating {describe_repeat(self.repeat)}" if self.repeat else "")
+
+
+MIN_REPEAT_MINUTES = 5
+
+
+def parse_repeat(text: str) -> str | None:
+    """'every day', 'weekdays', 'every 2 hours' ... -> a stored form; '' for no repeat; None if not understood."""
+    t = text.strip().lower()
+    if t in ("", "no", "none", "once", "never"):
+        return ""
+    if t in ("daily", "every day", "everyday", "each day"):
+        return "daily"
+    if t in ("weekdays", "every weekday", "on weekdays", "monday to friday", "mon-fri"):
+        return "weekdays"
+    if t in ("weekends", "every weekend", "on weekends"):
+        return "weekends"
+    if t in ("weekly", "every week", "once a week"):
+        return "weekly"
+    m = re.fullmatch(r"(?:every\s+)?(?:(\d+(?:\.\d+)?|an?|one|half\s+an?)\s*)?(minutes?|mins?|hours?|hrs?|hourly)", t)
+    if m:
+        word = m.group(1) or "1"  # "every hour" = every 1 hour
+        amount = {"a": 1.0, "an": 1.0, "one": 1.0}.get(word)
+        if amount is None:
+            amount = 0.5 if word.startswith("half") else float(word)
+        minutes = amount * (60 if m.group(2).startswith("h") else 1)
+        return f"every:{minutes:g}" if minutes >= MIN_REPEAT_MINUTES else None
+    return None
+
+
+def describe_repeat(repeat: str) -> str:
+    if repeat.startswith("every:"):
+        minutes = float(repeat.split(":", 1)[1])
+        return f"every {minutes / 60:g} hours" if minutes >= 60 else f"every {minutes:g} minutes"
+    return {"daily": "every day", "weekdays": "on weekdays", "weekends": "on weekends", "weekly": "every week"}.get(
+        repeat, repeat
+    )
+
+
+def next_due(due: float, repeat: str, now: float) -> float | None:
+    """The next time a repeating reminder is due after `now` (skipping any missed while ORION was off)."""
+    if not repeat:
+        return None
+    if repeat.startswith("every:"):
+        step = float(repeat.split(":", 1)[1]) * 60
+        missed = max(0, int((now - due) // step) + 1)
+        return due + missed * step
+    when = datetime.fromtimestamp(due)
+    while when.timestamp() <= now:
+        when += timedelta(days=7 if repeat == "weekly" else 1)
+        if repeat == "weekdays":
+            while when.weekday() >= 5:
+                when += timedelta(days=1)
+        elif repeat == "weekends":
+            while when.weekday() < 5:
+                when += timedelta(days=1)
+    return when.timestamp()
 
 
 def parse_clock(text: str, now: datetime) -> datetime | None:
@@ -83,12 +142,12 @@ class Reminders:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.path.write_text(json.dumps([asdict(r) for r in self._items], indent=1), encoding="utf-8")
 
-    def _add(self, text: str, due: float, kind: str) -> Reminder:
+    def _add(self, text: str, due: float, kind: str, repeat: str = "") -> Reminder:
         with self._lock:
             if len(self._items) >= MAX_REMINDERS:
                 raise ValueError("There are already 50 reminders; cancel some first.")
             rid = max((r.id for r in self._items), default=0) + 1
-            item = Reminder(rid, text.strip()[:200], due, kind)
+            item = Reminder(rid, text.strip()[:200], due, kind, repeat)
             self._items.append(item)
             self._save()
             return item
@@ -103,10 +162,17 @@ class Reminders:
         item = self._add(label or "Timer", self.clock() + minutes * 60, "timer")
         return f"Timer {item.id} set: {label or 'timer'}, {item.when(self.clock())}."
 
-    def set_reminder(self, what: str, at_time: str = "", minutes_from_now: float = 0) -> str:
-        """Remind the user of something at a clock time today/tomorrow ('18:30', '6 pm') or in N minutes."""
+    def set_reminder(self, what: str, at_time: str = "", minutes_from_now: float = 0, repeat: str = "") -> str:
+        """Remind the user at a clock time ('18:30', '6 pm') or in N minutes; optionally repeating
+        ('every day', 'weekdays', 'weekends', 'weekly', 'every 2 hours')."""
         if not what.strip():
             return "What should the reminder say? Ask the user."
+        repeat_code = parse_repeat(repeat)
+        if repeat_code is None:
+            return (
+                f"Couldn't understand the repeat {repeat!r}. Use 'every day', 'weekdays', 'weekends', 'weekly' "
+                f"or 'every N minutes/hours' (at least {MIN_REPEAT_MINUTES} minutes)."
+            )
         now = self.clock()
         if at_time:
             due = parse_clock(at_time, datetime.fromtimestamp(now))
@@ -115,9 +181,16 @@ class Reminders:
             due_ts = due.timestamp()
         elif minutes_from_now and 0 < float(minutes_from_now) <= MAX_MINUTES:
             due_ts = now + float(minutes_from_now) * 60
+        elif repeat_code.startswith("every:"):
+            due_ts = now + float(repeat_code.split(":", 1)[1]) * 60  # "every 2 hours" starts in 2 hours
         else:
             return "When should I remind the user? Ask for a time or how many minutes from now."
-        item = self._add(what, due_ts, "reminder")
+        if repeat_code in ("weekdays", "weekends"):
+            first = datetime.fromtimestamp(due_ts)  # move to the first matching day, if needed
+            while (first.weekday() >= 5) == (repeat_code == "weekdays"):
+                first += timedelta(days=1)
+            due_ts = first.timestamp()
+        item = self._add(what, due_ts, "reminder", repeat_code)
         return f"Reminder {item.id} set: {item.text}, {item.when(now)}."
 
     def list_reminders(self) -> str:
@@ -150,7 +223,12 @@ class Reminders:
         with self._lock:
             due = [r for r in self._items if r.due <= now]
             if due:
-                self._items = [r for r in self._items if r.due > now]
+                keep = [r for r in self._items if r.due > now]
+                for r in due:  # repeating ones come back for their next time
+                    upcoming = next_due(r.due, r.repeat, now)
+                    if upcoming is not None:
+                        keep.append(Reminder(r.id, r.text, upcoming, r.kind, r.repeat))
+                self._items = keep
                 self._save()
         for r in sorted(due, key=lambda r: r.due):
             self.on_due(r, missed)

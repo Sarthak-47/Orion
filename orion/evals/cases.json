@@ -207,5 +207,37 @@
       "not yet",
       "yet"
     ]
+  },
+  {
+    "id": "makes_a_powerpoint",
+    "input": "Make a short PowerPoint about black holes with three slides.",
+    "expect_tools": [
+      "create_document"
+    ],
+    "max_first_text": 30.0
+  },
+  {
+    "id": "searches_youtube",
+    "input": "Search YouTube for the GTA 6 trailer.",
+    "expect_tools": [
+      "search"
+    ],
+    "max_first_text": 6.0
+  },
+  {
+    "id": "types_into_notepad",
+    "input": "Type 'buy milk' into Notepad.",
+    "expect_tools": [
+      "type_text"
+    ],
+    "max_first_text": 6.0
+  },
+  {
+    "id": "repeating_reminder",
+    "input": "Remind me to drink water every 2 hours.",
+    "expect_tools": [
+      "set_reminder"
+    ],
+    "max_first_text": 6.0
   }
 ]

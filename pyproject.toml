@@ -1,6 +1,6 @@
 [project]
 name = "orion"
-version = "0.7.0"
+version = "0.8.0"
 description = "A private, local-first personal voice assistant (a passion project)."
 readme = "README.md"
 license = "MIT"
