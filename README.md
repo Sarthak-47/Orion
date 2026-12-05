@@ -27,6 +27,8 @@ Hold key → microphone → Whisper (speech-to-text, GPU)
         → Kokoro (voice, CPU) → speakers
 ```
 
+The orb, the capsule and the tray run in a second process, so they stay smooth while the main one is busy listening, thinking and speaking.
+
 | Part | What | Runs on |
 |---|---|---|
 | Ears | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `large-v3-turbo` | GPU (falls back to CPU) |

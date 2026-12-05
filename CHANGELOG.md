@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2 — ORION's windows in a process of their own
+
+- **The orb, capsule, tray, type box and panels now run in a second process** (`orion/ui/host.py`), linked to ORION by a pipe (`orion/ui/link.py`). Speech recognition, the voice and the brain keep the main process busy; the windows no longer wait for them, so they stay smooth while ORION thinks and speaks.
+- The main process sends only small messages: the orb's mode and notes, the capsule's text, voice and mic levels (about 60 times a second while they change), and the tray panel's text once a second. The windows send back what you typed, the text of a dragged box, and tray choices.
+- If the windows' process ever stops, ORION keeps listening and answering; if ORION stops, the windows close by themselves.
+- Hotkeys stay in the main process, which passes Windows' "may come to the front" right to the windows' process, so the type box and panels still get the keyboard.
+
 ## 0.9.1 — Smoother capsule, quicker voice
 
 - **Smoother status capsule:** its window now has one fixed size and place and is never moved or resized (that was what made it lag); the pill slides and grows inside it at about 60 frames a second, eased by time so it's smooth at any frame rate. When still, it draws nothing until the text or ORION's state changes, and text is measured only when it changes.

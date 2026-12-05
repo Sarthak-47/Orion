@@ -368,20 +368,14 @@ def voice_loop(
 
 
 def voice_with_orb(app: OrionApp, cfg: Config) -> None:
-    """Voice mode with the orb: Qt runs on the main thread, the voice loop in a worker thread."""
+    """Voice mode with the orb. The windows run in a process of their own (orion.ui.host), so they
+    stay smooth however busy speech recognition, the voice and the brain keep this one."""
     from orion.audio.stt import Recorder
-    from orion.ui.orb import OrbUi
-    from orion.ui.presence import Presence
-    from orion.ui.tray import TrayActions
+    from orion.trace_view import format_trace
+    from orion.ui.link import UiClient, UiSide
 
     speaker = app.speaker
     recorder = Recorder()
-    presence = Presence(
-        speaking=lambda: speaker.speaking,
-        voice_level=lambda: speaker.level,
-        mic_level=lambda: recorder.level,
-        quiet=lambda: app.quiet,
-    )
     events: queue.Queue = queue.Queue()
     quit_now = threading.Event()
     holder: dict = {}
@@ -397,35 +391,26 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
         OUTPUT.mkdir(parents=True, exist_ok=True)
         os.startfile(OUTPUT)  # noqa: S606 (ORION's own output folder)
 
-    tray = TrayActions(
-        status=app.status_text,
-        toggle_orb=lambda: holder["ui"].toggle_orb(),
-        toggle_quiet=app.toggle_quiet,
-        # The tray needs someone at the mouse, so it counts as the owner (like typing).
-        toggle_internet=lambda: app.set_internet(not app.internet),
-        toggle_cursor_mode=lambda: holder["ui"].toggle_cursor_mode(),
-        self_check=lambda: _self_check_in_background(app, cfg, presence),
-        show_debug=lambda: holder["ui"].toggle_debug(),
-        open_output=open_output,
-        quit=quit_orion,
-        states={
-            "quiet": lambda: app.quiet,
-            "internet": lambda: app.internet,
-            "orb": lambda: holder["ui"].orb_visible,
-            "cursor": lambda: holder["ui"].cursor_mode,
-        },
-    )
-    ui = OrbUi(
-        cfg.ui,
-        presence,
+    side = UiSide(
         on_typed=lambda text: events.put(("typed", text)),
-        latest_trace=lambda: app.conv.last_trace,
-        tray=tray,
         on_area=app.set_area,
+        on_tray={
+            "toggle_quiet": app.toggle_quiet,
+            # The tray needs someone at the mouse, so it counts as the owner (like typing).
+            "toggle_internet": lambda: app.set_internet(not app.internet),
+            "self_check": lambda: _self_check_in_background(app, cfg, holder["ui"].presence),
+            "open_output": open_output,
+            "quit": quit_orion,
+        },
+        levels=lambda: (speaker.speaking, speaker.level, recorder.level, app.quiet),
+        status=app.status_text,
+        states=lambda: {"quiet": app.quiet, "internet": app.internet},
+        trace_text=lambda: format_trace(app.conv.last_trace),
     )
+    ui = UiClient(cfg.ui, side)
     holder["ui"] = ui
     try:
-        ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=presence, ui=ui, events=events))
+        ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=ui.presence, ui=ui, events=events))
     finally:
         quit_now.set()
 

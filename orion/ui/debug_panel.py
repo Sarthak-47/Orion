@@ -13,7 +13,7 @@ from orion.trace_view import format_trace
 
 
 class DebugPanel(QWidget):
-    def __init__(self, latest: Callable[[], Trace | None]) -> None:
+    def __init__(self, latest: Callable[[], Trace | str | None]) -> None:
         super().__init__(None)
         self._latest = latest
         self._shown_text = ""
@@ -41,7 +41,9 @@ class DebugPanel(QWidget):
     def refresh(self) -> None:
         if not self.isVisible():
             return
-        text = format_trace(self._latest())
+        latest = self._latest()
+        # Text already formatted (from ORION's main process), or a Trace to format here.
+        text = latest if isinstance(latest, str) and latest else format_trace(latest or None)
         if text != self._shown_text:
             self._shown_text = text
             self.text.setPlainText(text)
