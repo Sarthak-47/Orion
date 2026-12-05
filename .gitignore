@@ -47,3 +47,5 @@ desktop.ini
 output/
 # Log the uiautomation library writes into the working folder
 @AutomationLog.txt
+# Other projects cloned only to study (never committed)
+.research/

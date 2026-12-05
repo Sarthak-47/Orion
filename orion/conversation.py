@@ -13,6 +13,7 @@ from typing import Protocol
 
 from orion.brain.base import Brain, Message, ToolCall
 from orion.brain.persona import system_prompt, turn_hint
+from orion.fillers import FillerPicker, wants_filler
 from orion.speech_text import SentenceStream, strip_thinking
 from orion.tools.router import CLAIM, PROMISE
 
@@ -87,6 +88,7 @@ class Conversation:
     # The last request, for the "What ORION sees" panel; on_trace is called when a new one is done.
     last_trace: Trace | None = None
     on_trace: Callable[[Trace], None] = lambda _trace: None
+    fillers: FillerPicker = field(default_factory=FillerPicker)
 
     def record(self, trace: Trace) -> None:
         self.last_trace = trace
@@ -145,6 +147,7 @@ class Conversation:
         used_tool = False
         nudged = False
         claim_nudged = False
+        cued = False
 
         new_round = [False]
         # Text waits here until a sentence is complete; each sentence is checked before it is shown or
@@ -242,6 +245,12 @@ class Conversation:
                 continue
             used_tool = True
             flush_pending()  # text said before the tool call (now that an action has run)
+            # A slow tool and nothing said yet: a short filler ("One moment, sir.") plays at once, made in
+            # advance, so ORION is never silent while it works. Once per reply, never in Quiet mode.
+            cue = getattr(voice, "cue", None)
+            if cue is not None and not parts and not cued and wants_filler(c.name for c in calls):
+                cued = True
+                cue(self.fillers.pick())
             # Run each requested tool through the gatekeeper, then let the brain answer with the results.
             messages.append({"role": "assistant", "content": text, "tool_calls": [c.as_message_part() for c in calls]})
             for call in calls:

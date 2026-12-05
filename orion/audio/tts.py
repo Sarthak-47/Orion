@@ -19,12 +19,14 @@ import numpy as np
 from orion.audio.levels import LevelMeter, rms_level
 from orion.audio.models import ensure_kokoro
 from orion.config import TtsConfig
-from orion.speech_text import is_hindi
+from orion.speech_text import first_clause, is_hindi
 
 SAMPLE_RATE = 24_000  # Kokoro's output rate
 _CHUNK = SAMPLE_RATE // 20  # write 50 ms at a time so stop() takes effect quickly
 _FADE = int(SAMPLE_RATE * 0.005)  # 5 ms fade in/out avoids clicks between sentences
 _GAP = np.zeros(int(SAMPLE_RATE * 0.12), dtype=np.float32)  # natural pause between sentences
+_COMMA_GAP = np.zeros(int(SAMPLE_RATE * 0.06), dtype=np.float32)  # a shorter pause after a clause
+_JOIN_GAP = np.zeros(int(SAMPLE_RATE * 0.02), dtype=np.float32)  # a sentence cut before "with", "and", ...
 
 # Voices for the --voices audition (Kokoro v1.0), grouped by accent.
 ENGLISH_VOICES = {
@@ -74,7 +76,7 @@ class Speaker:
         self._sd = sd
         self.cfg = cfg
         self._kokoro = _load_kokoro()
-        self._text_q: queue.Queue[tuple[int, str]] = queue.Queue()
+        self._text_q: queue.Queue[tuple[int, str, np.ndarray]] = queue.Queue()
         self._audio_q: queue.Queue[tuple[int, np.ndarray]] = queue.Queue()
         self._gen = 0
         self._pending = 0
@@ -83,6 +85,7 @@ class Speaker:
         self.on_first_audio: Callable[[], None] | None = None
         self.meter = LevelMeter()  # how loud the voice is right now (for the orb)
         self._heard_until = 0.0
+        self._cues: dict[str, np.ndarray] = {}  # short lines made in advance, so they play instantly
         # One stream for the whole session, with a generous buffer: no stutter, no restart per sentence.
         self._stream = sd.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", latency="high")
         self._stream.start()
@@ -98,13 +101,52 @@ class Speaker:
         self._kokoro.create("Ready.", voice=self.cfg.voice_en, speed=self.cfg.speed, lang="en-gb")
 
     def say(self, sentence: str) -> None:
-        """Queue one sentence to be spoken."""
+        """Queue one sentence to be spoken.
+
+        The first sentence of a reply is cut at its first comma when it is long, so the first words
+        are heard sooner (the voice takes longer to make a long sentence than a short clause).
+        """
         if not sentence.strip():
             return
         with self._lock:
+            starting = self._pending == 0
+            gen = self._gen
+        parts = first_clause(sentence) if starting else (sentence,)
+        with self._lock:
+            if gen != self._gen:
+                return
+            self._pending += len(parts)
+        for i, part in enumerate(parts):
+            last = i == len(parts) - 1
+            gap = _GAP if last else _COMMA_GAP if part[-1:] in ",;:—–-" else _JOIN_GAP
+            self._text_q.put((gen, part, gap))
+
+    def prepare_cues(self, lines) -> None:
+        """Make these short lines now (in the background), so cue() can play them instantly."""
+
+        def make() -> None:
+            for line in lines:
+                try:
+                    samples, _ = self._kokoro.create(line, voice=self.cfg.voice_en, speed=self.cfg.speed, lang="en-gb")
+                except Exception:  # a filler is an extra; without it ORION just stays quiet a moment longer
+                    continue
+                self._cues[line] = np.concatenate([smooth_edges(samples), _COMMA_GAP])
+
+        threading.Thread(target=make, daemon=True, name="tts-cues").start()
+
+    def cue(self, line: str) -> bool:
+        """Say a short filler at once, but only if nothing is being said. True if it was queued."""
+        with self._lock:
+            if self._pending > 0:
+                return False
             self._pending += 1
             gen = self._gen
-        self._text_q.put((gen, sentence))
+        audio = self._cues.get(line)
+        if audio is None:
+            self._text_q.put((gen, line, _COMMA_GAP))  # not made yet: made now (still quick, it's short)
+        else:
+            self._audio_q.put((gen, audio))
+        return True
 
     def stop(self) -> None:
         """Stop speaking now and drop everything queued."""
@@ -149,7 +191,7 @@ class Speaker:
 
     def _synth_loop(self) -> None:
         while True:
-            gen, sentence = self._text_q.get()
+            gen, sentence, gap = self._text_q.get()
             if not self._current(gen):
                 continue
             voice, lang = voice_for(sentence, self.cfg)
@@ -159,7 +201,7 @@ class Speaker:
                 print(f"  [voice] could not say that sentence: {exc}")
                 self._done_one(gen)
                 continue
-            self._audio_q.put((gen, np.concatenate([smooth_edges(samples), _GAP])))
+            self._audio_q.put((gen, np.concatenate([smooth_edges(samples), gap])))
 
     def _track_level(self, chunk: np.ndarray) -> None:
         # Just written into the buffer: heard after the buffer ahead of it has played.

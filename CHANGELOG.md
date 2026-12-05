@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 — Smoother capsule, quicker voice
+
+- **Smoother status capsule:** its window now has one fixed size and place and is never moved or resized (that was what made it lag); the pill slides and grows inside it at about 60 frames a second, eased by time so it's smooth at any frame rate. When still, it draws nothing until the text or ORION's state changes, and text is measured only when it changes.
+- **Never silent while working:** when a slow tool starts (weather, the screen, a search or website, a document, files, typing, opening an app) and ORION hasn't said anything yet, a short filler ("One moment, sir.") plays at once. The fillers are made in ORION's voice at start-up, so they're instant; at most one per reply, never in Quiet mode, never part of the reply.
+- **First words sooner:** a long first sentence is cut after its first clause ("... is 31 degrees | with light rain later"), so the voice starts about 0.6 s earlier; the rest is ready before the first part finishes.
+
 ## 0.9.0 — Phase 3c: tray, capsule, cursor mode, ask about an area
 
 - **Tray icon** (next to the clock): a left click opens the ORION panel (internet, Quiet mode, voice ID, where speech recognition runs, last reply speed, waiting reminders, routines). The menu toggles the orb, cursor mode, Quiet mode and the internet, and opens "What ORION sees", the self-check and the documents folder, or quits.

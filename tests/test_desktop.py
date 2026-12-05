@@ -162,8 +162,42 @@ def test_capsule_window_paints(qt):
     m.new_turn("hi")
     m.add_reply("Hello, sir.")
     c = Capsule(m, lambda: Look.SPEAKING)
+    where = c.geometry()
     for _ in range(10):
         c._tick()
     assert c.isVisible() and c.height() > 40
+    c.repaint()
+    m.add_reply(" A much longer reply now, sir, long enough to wrap onto another line of the capsule.")
+    c._tick()
+    assert c._height.target > 48  # grows smoothly to fit
+    assert c.geometry() == where  # the window itself never moves or resizes (that's what made it lag)
     c._timer.stop()
     c.hide()
+
+
+def test_capsule_text_changes_are_counted():
+    m = CapsuleModel()
+    v = m.version
+    m.new_turn("hi")
+    m.add_reply("Hello")
+    m.set_activity("searching")
+    assert m.version == v + 3
+    m.snapshot()
+    m.should_show(Look.IDLE)
+    assert m.version == v + 3  # reading never counts as a change
+
+
+def test_glide_is_smooth_at_any_frame_rate():
+    from orion.ui.capsule_model import Glide
+
+    fast, slow = Glide(0.0), Glide(0.0)
+    fast.target = slow.target = 1.0
+    for _ in range(12):
+        fast.step(1 / 120)
+    for _ in range(3):
+        slow.step(1 / 30)
+    assert abs(fast.value - slow.value) < 0.01  # same place after the same time
+    assert 0 < fast.value < 1 and fast.moving
+    for _ in range(200):
+        fast.step(1 / 60)
+    assert fast.value == 1.0 and not fast.moving  # settles exactly, then stops drawing

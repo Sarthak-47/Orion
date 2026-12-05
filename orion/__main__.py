@@ -481,6 +481,9 @@ def main(argv: list[str] | None = None) -> int:
             print("Loading voice ...")
             speaker = Speaker(cfg.tts)
             speaker.warm_up()
+            from orion.fillers import FILLERS
+
+            speaker.prepare_cues(FILLERS)  # made in the background, so they play instantly later
         app = OrionApp(cfg, speaker=speaker)
         if args.text or args.mute:
             app.start_background()

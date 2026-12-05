@@ -128,3 +128,32 @@ class SentenceStream:
                 out.append(spoken)
             self._buf = ""
         return out
+
+
+# Where a long first sentence may be cut so its first words are heard sooner: after a comma or
+# similar, or before a joining word ("... is 31 degrees | with light rain later").
+_CLAUSE_BREAK = re.compile(
+    r"[,;:]\s+|\s+[—–-]\s+|\s+(?=(?:and|but|with|which|because|so|while|though|or|then|where|when)\s)"
+)
+CLAUSE_MIN_SENTENCE = 60  # shorter sentences are quick to make whole
+CLAUSE_MIN_PART = 15  # neither piece shorter than this (no "Yes," on its own)
+# The first piece must be long enough that, while it plays, the voice has time to make the rest
+# (Kokoro makes speech about four times faster than it is spoken, plus a little start-up).
+CLAUSE_MIN_SHARE = 0.25
+
+
+def first_clause(sentence: str) -> tuple[str, ...]:
+    """Cut a long sentence after its first clause, so its first words can be said sooner.
+
+    Returns the sentence unchanged (one piece) when it is short or has no good place to cut.
+    """
+    text = sentence.strip()
+    if len(text) < CLAUSE_MIN_SENTENCE:
+        return (text,)
+    for m in _CLAUSE_BREAK.finditer(text):
+        head, rest = text[: m.end()].strip(), text[m.end() :].strip()
+        if len(rest) < CLAUSE_MIN_PART:
+            break
+        if len(head) >= CLAUSE_MIN_PART and len(head) >= CLAUSE_MIN_SHARE * len(text):
+            return head, rest
+    return (text,)

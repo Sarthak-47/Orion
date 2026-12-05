@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 
@@ -59,9 +60,11 @@ class CapsuleModel:
         self.reply = ""
         self.activity = ""
         self._touched = -1e9
+        self.version = 0  # goes up whenever the text changes, so the window re-lays it out only then
 
     def _touch(self) -> None:
         self._touched = self._clock()
+        self.version += 1
 
     def new_turn(self, user_text: str) -> None:
         with self._lock:
@@ -90,3 +93,28 @@ class CapsuleModel:
             return True
         with self._lock:
             return self._clock() - self._touched < LINGER
+
+
+class Glide:
+    """A value that eases towards a target, by time rather than by frame (smooth at any frame rate).
+
+    It closes `rate` of the remaining gap per second, exponentially, so it starts quick and settles
+    softly, the same at 30 or 144 frames a second.
+    """
+
+    def __init__(self, value: float = 0.0, speed: float = 14.0, snap: float = 0.002) -> None:
+        self.value = value
+        self.target = value
+        self.speed = speed
+        self._snap = snap
+
+    def step(self, dt: float) -> float:
+        gap = self.target - self.value
+        self.value += gap * (1.0 - math.exp(-self.speed * max(0.0, min(dt, 0.1))))
+        if abs(self.target - self.value) <= self._snap * max(1.0, abs(self.target)):
+            self.value = self.target
+        return self.value
+
+    @property
+    def moving(self) -> bool:
+        return self.value != self.target
