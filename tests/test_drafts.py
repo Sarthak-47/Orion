@@ -362,6 +362,7 @@ def test_the_windows_process_shows_cards():
 
 @pytest.fixture
 def qt():
+    pytest.importorskip("PySide6")  # CI has no Qt
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
