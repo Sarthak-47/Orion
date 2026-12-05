@@ -1,6 +1,6 @@
 """The status capsule: a dark glass pill at the top of the screen during a conversation.
 
-It drops down when you start talking, shows what ORION is doing (with the tool's icon), what you
+It drops down when you start talking, shows what ORION is doing, what you
 said, and ORION's reply as it streams, then folds back up a few seconds after ORION finishes.
 Clicks pass through it, and it is left out of screen capture like ORION's other windows.
 
@@ -20,7 +20,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
-from orion.ui.capsule_model import WIDTH, CapsuleModel, Glide, with_icon  # noqa: F401
+from orion.ui.capsule_model import WIDTH, CapsuleModel, Glide  # noqa: F401
 from orion.ui.presence import Look
 
 MAX_HEIGHT = 220
@@ -54,7 +54,7 @@ class Capsule(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._font = QFont()
-        self._font.setFamilies(["Segoe UI", "Segoe UI Emoji"])
+        self._font.setFamilies(["Segoe UI"])
         self._font.setPixelSize(15)
         self._small = QFont(self._font)
         self._small.setPixelSize(12)

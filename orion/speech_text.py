@@ -16,12 +16,21 @@ _SCREEN_ONLY_LINE = re.compile(r"^\s*(?:[-*•+]\s|\d{1,2}[.)]\s|>|#{1,6}\s|\|)"
 _URL = re.compile(r"https?://\S+|www\.\S+")
 _MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
 _MD_MARKS = re.compile(r"(\*\*|__|\*|_|`|~~)")
-_EMOJI = re.compile("[\U0001f300-\U0001faff\U00002600-\U000027bf\U0001f000-\U0001f2ff\U0000fe0f]")
+# Emoji and pictographs, plus the joiners and variation marks that stick them together.
+_EMOJI = re.compile(
+    "[\U0001f300-\U0001faff\U00002600-\U000027bf\U0001f000-\U0001f2ff\U00002300-\U000023ff"
+    "\U00002b00-\U00002bff\U0000fe0f\U0000200d]"
+)
 _THINK = re.compile(r"<think>.*?</think>", re.DOTALL)
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 
 # A run-on sentence longer than this is spoken in pieces rather than waiting for its end.
 MAX_CHARS = 220
+
+
+def strip_emoji(text: str) -> str:
+    """The same text without emojis (ORION shows none, on screen or in speech)."""
+    return _EMOJI.sub("", text)
 
 
 def strip_thinking(text: str) -> str:

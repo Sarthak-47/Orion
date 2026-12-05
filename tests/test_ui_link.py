@@ -32,7 +32,7 @@ def test_messages_drive_the_orb_capsule_and_panels():
     apply(("c", "new_turn", "weather?"), state, presence, capsule, commands)
     apply(("c", "add_reply", "Sunny, sir."), state, presence, capsule, commands)
     apply(("c", "set_activity", "checking the weather"), state, presence, capsule, commands)
-    assert capsule.snapshot() == ("weather?", "Sunny, sir.", "🌦 checking the weather")
+    assert capsule.snapshot() == ("weather?", "Sunny, sir.", "checking the weather")
     apply(("lp", True), state, presence, capsule, commands)
     assert presence.low_power
     apply(("st", "Internet: off", {"quiet": True}), state, presence, capsule, commands)

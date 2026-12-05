@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3 — First word no longer cut off, no emojis
+
+- **The first word is no longer cut off** on Bluetooth earbuds and speakers that doze off in silence: between replies ORION keeps them awake with an inaudible hiss (about -84 dB). Turn it off with `keep_awake = false` under `[tts]`.
+- **No emojis anywhere on screen:** the tool icons are gone from the capsule and the orb's pill, and emojis in your words or ORION's reply are removed before they are shown.
+
 ## 0.9.2 — ORION's windows in a process of their own
 
 - **The orb, capsule, tray, type box and panels now run in a second process** (`orion/ui/host.py`), linked to ORION by a pipe (`orion/ui/link.py`). Speech recognition, the voice and the brain keep the main process busy; the windows no longer wait for them, so they stay smooth while ORION thinks and speaks.

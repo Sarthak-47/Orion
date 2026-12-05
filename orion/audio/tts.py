@@ -26,6 +26,9 @@ _CHUNK = SAMPLE_RATE // 20  # write 50 ms at a time so stop() takes effect quick
 _FADE = int(SAMPLE_RATE * 0.005)  # 5 ms fade in/out avoids clicks between sentences
 _GAP = np.zeros(int(SAMPLE_RATE * 0.12), dtype=np.float32)  # natural pause between sentences
 _COMMA_GAP = np.zeros(int(SAMPLE_RATE * 0.06), dtype=np.float32)  # a shorter pause after a clause
+# Inaudible hiss (about -84 dB) written while nothing is said. Pure zeros aren't enough: some Bluetooth
+# earbuds treat digital silence as "nothing playing" and doze off anyway.
+_AWAKE_LEVEL = 6e-5
 _JOIN_GAP = np.zeros(int(SAMPLE_RATE * 0.02), dtype=np.float32)  # a sentence cut before "with", "and", ...
 
 # Voices for the --voices audition (Kokoro v1.0), grouped by accent.
@@ -85,6 +88,7 @@ class Speaker:
         self.on_first_audio: Callable[[], None] | None = None
         self.meter = LevelMeter()  # how loud the voice is right now (for the orb)
         self._heard_until = 0.0
+        self._rng = np.random.default_rng()
         self._cues: dict[str, np.ndarray] = {}  # short lines made in advance, so they play instantly
         # One stream for the whole session, with a generous buffer: no stutter, no restart per sentence.
         self._stream = sd.OutputStream(samplerate=SAMPLE_RATE, channels=1, dtype="float32", latency="high")
@@ -162,6 +166,7 @@ class Speaker:
             self._idle.wait_for(lambda: self._pending == 0)
 
     def close(self) -> None:
+        self.cfg.keep_awake = False  # no more hiss: the play loop goes back to waiting quietly
         self.stop()
         self._stream.stop()
         self._stream.close()
@@ -211,9 +216,22 @@ class Speaker:
         self._heard_until = start + seconds
         self.meter.push(rms_level(chunk), start, seconds)
 
+    def _keep_awake(self) -> None:
+        """Nothing to say right now: keep the audio device busy with an inaudible hiss.
+        (The write waits while the buffer is full, so this also paces the loop.)"""
+        hiss = (self._rng.standard_normal(_CHUNK) * _AWAKE_LEVEL).astype(np.float32)
+        try:
+            self._stream.write(hiss)
+        except Exception:  # the stream was closed (ORION is stopping)
+            time.sleep(0.05)
+
     def _play_loop(self) -> None:
         while True:
-            gen, samples = self._audio_q.get()
+            try:
+                gen, samples = self._audio_q.get(timeout=0.04 if self.cfg.keep_awake else None)
+            except queue.Empty:
+                self._keep_awake()
+                continue
             if not self._current(gen):
                 continue
             if self.on_first_audio:

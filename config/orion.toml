@@ -33,6 +33,9 @@ languages = ["en"]
 voice_en = "bf_emma"
 voice_hi = "hf_beta"
 speed = 0.95
+# Keep the speakers awake between replies (an inaudible hiss), so Bluetooth earbuds don't
+# cut off ORION's first word after a pause.
+keep_awake = true
 
 [input]
 # Hold this key to talk, release to send. Names follow pynput (ctrl_r, alt_r, f8, ...).

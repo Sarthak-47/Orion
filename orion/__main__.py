@@ -174,12 +174,12 @@ def voice_loop(
     show = presence or _NoPresence()
     speaker = app.speaker
     # While a tool runs, the orb's pill says what ORION is doing ("checking the weather").
-    from orion.ui.capsule_model import CapsuleModel, with_icon
+    from orion.ui.capsule_model import CapsuleModel
 
     capsule: CapsuleModel = ui.capsule_model if ui is not None else CapsuleModel()
 
     def activity(what: str) -> None:
-        show.note(with_icon(what), 4.0)  # the orb's pill
+        show.note(what, 4.0)  # the orb's pill
         capsule.set_activity(what)  # the capsule at the top of the screen
 
     app.tools.on_activity = activity

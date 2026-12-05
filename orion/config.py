@@ -41,6 +41,9 @@ class TtsConfig:
     voice_en: str = "bf_emma"
     voice_hi: str = "hf_beta"  # unused while ORION is English-only
     speed: float = 0.95
+    # Keep the speakers awake between replies with an inaudible hiss. Bluetooth earbuds and some
+    # laptop speakers doze off in silence and cut off the first word when ORION starts talking.
+    keep_awake: bool = True
 
 
 @dataclass

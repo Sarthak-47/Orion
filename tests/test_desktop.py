@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from orion.ui.capsule_model import LINGER, MAX_REPLY_CHARS, CapsuleModel, with_icon
+from orion.ui.capsule_model import LINGER, MAX_REPLY_CHARS, CapsuleModel
 from orion.ui.presence import Look
 from tests.test_internet import FakeBrain, make_app  # noqa: F401 (fixture)
 
@@ -28,7 +28,7 @@ def test_capsule_shows_during_a_conversation_and_lingers_after():
     m.new_turn("will it rain?")
     m.set_activity("checking the weather")
     m.add_reply("Ten percent, sir.")
-    assert m.snapshot() == ("will it rain?", "Ten percent, sir.", "🌦 checking the weather")
+    assert m.snapshot() == ("will it rain?", "Ten percent, sir.", "checking the weather")
     clock.t += LINGER - 0.5
     assert m.should_show(Look.IDLE)
     clock.t += 1
@@ -43,9 +43,12 @@ def test_long_replies_show_their_latest_part():
     assert reply.startswith("…") and reply.endswith("the end.") and len(reply) <= MAX_REPLY_CHARS + 2
 
 
-def test_tool_icons():
-    assert with_icon("searching") == "🔎 searching"
-    assert with_icon("something new") == "something new"
+def test_no_emojis_on_screen():
+    m = CapsuleModel()
+    m.new_turn("hi 👋")
+    m.set_activity("searching")
+    m.add_reply("Sure, sir! 😊🚀⏰⭐ Done.")
+    assert m.snapshot() == ("hi ", "Sure, sir!  Done.", "searching")  # no emojis anywhere on screen
 
 
 # -- ask about an area ----------------------------------------------------------------
