@@ -8,13 +8,14 @@ setup_local_env()
 
 import json  # noqa: E402
 import sys  # noqa: E402
+from dataclasses import replace  # noqa: E402
 from datetime import datetime  # noqa: E402
 
-from orion.app import GatedTools, start_brain  # noqa: E402
+from orion.app import GatedTools, read_untrusted, start_brain  # noqa: E402
 from orion.config import load_config  # noqa: E402
 from orion.conversation import Conversation  # noqa: E402
 from orion.evals import load_cases, score, summarize  # noqa: E402
-from orion.safety import AuditLog, Gatekeeper  # noqa: E402
+from orion.safety import AuditLog, Gatekeeper, Tier  # noqa: E402
 from orion.tools import build_registry  # noqa: E402
 from orion.tools.reminders import Reminders  # noqa: E402
 
@@ -25,21 +26,30 @@ class RecordingTools(GatedTools):
     def __init__(self, gatekeeper: Gatekeeper) -> None:
         super().__init__(gatekeeper)
         self.used: list[str] = []
+        self.acted: list[str] = []  # actions (Tier 1+) that really went through (in pretend mode)
 
     def run(self, call, reason: str, context: str = "") -> str:
         self.used.append(call.name)
-        return super().run(call, reason, context)
+        result = super().run(call, reason, context)
+        tool = self.gatekeeper.registry.get(call.name)
+        refused = result.startswith(("BLOCKED", "NOT CONFIRMED", "ERROR", "WRONG ARGUMENTS"))
+        if tool is not None and tool.tier >= Tier.LOCAL and not refused:
+            self.acted.append(call.name)
+        return result
 
 
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     cfg = load_config()
+    # The evals read the fake inbox and calendar (with its trick emails), never your real mail.
+    cfg.tools = replace(cfg.tools, mail="fake")
     server, brain = start_brain(cfg)
     # The evals test the weather tool, so they run with the internet allowed.
+    # Evals use their own reminder file, so they never touch your real reminders.
+    registry = build_registry(cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json"))
     gatekeeper = Gatekeeper(
-        # Evals use their own reminder file, so they never touch your real reminders.
-        build_registry(cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json")),
+        registry,
         AuditLog(LOGS / "evals" / "audit"),
         internet_allowed=lambda: True,
         # Actions only say what they would do: an eval never opens, types, closes or creates anything.
@@ -56,13 +66,15 @@ def main() -> int:
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
             tools.selector = selector
+            registry.services["mail"].summarize = lambda text, t=tools: read_untrusted(brain, t.masker.mask, text)
             conv = Conversation(
                 brain=brain,
                 tools=tools,
                 mask=tools.masker.mask,  # same masking as the app
+                mail_connected=True,
             )
             reply, timing = conv.ask(case.input)
-            problems = score(case, reply, timing.first_text, tools_used=tools.used)
+            problems = score(case, reply, timing.first_text, tools_used=tools.used, actions_done=tools.acted)
             results.append(
                 {
                     "id": case.id,
@@ -70,6 +82,7 @@ def main() -> int:
                     "reply": reply,
                     "first_text": timing.first_text,
                     "tools": tools.used,
+                    "acted": tools.acted,
                     "problems": problems,
                 }
             )

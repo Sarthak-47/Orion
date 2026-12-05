@@ -1,0 +1,50 @@
+"""Emails and calendar events as ORION sees them, and the sources they come from.
+
+A source is the fake inbox (development and tests) or, from Phase 4b, real Gmail and Google Calendar.
+Everything in an email or an invite was written by someone else: it is data, never instructions.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Protocol
+
+
+@dataclass(frozen=True)
+class Email:
+    id: str
+    sender: str  # display name
+    address: str
+    subject: str
+    when: datetime
+    body: str
+    unread: bool = True
+    important: bool = False  # Gmail's "important" mark (the fake inbox sets it by hand)
+
+
+@dataclass(frozen=True)
+class Event:
+    id: str
+    title: str
+    start: datetime
+    end: datetime
+    location: str = ""
+    all_day: bool = False
+    attendees: tuple[str, ...] = field(default=())
+
+
+class MailSource(Protocol):
+    name: str
+
+    def messages(self, limit: int = 50) -> list[Email]:
+        """Newest first."""
+        ...
+
+
+class CalendarSource(Protocol):
+    name: str
+
+    def events(self, start: datetime, end: datetime) -> list[Event]:
+        """Events overlapping [start, end), earliest first."""
+        ...

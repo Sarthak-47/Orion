@@ -26,6 +26,8 @@ GROUPS: dict[str, list[str]] = {
     "weather": ["weather"],
     "files": ["read_file", "list_folder"],
     "screen": ["read_screen"],
+    "mail": ["check_inbox", "urgent_emails", "search_mail", "read_email"],
+    "calendar": ["calendar_events", "free_time"],
     "volume": ["volume_status", "volume_up", "volume_down", "set_volume", "mute", "unmute"],
 }
 
@@ -118,6 +120,23 @@ EXAMPLES: dict[str, list[str]] = {
         "what am I looking at",
         "read this page for me",
         "summarise this window",
+    ],
+    "mail": [
+        "any new emails",
+        "check my mail",
+        "do I have any urgent emails",
+        "what did priya email me about",
+        "read me the latest email",
+        "anything important in my inbox",
+        "did the placement cell send anything",
+    ],
+    "calendar": [
+        "what's on my calendar today",
+        "do I have any meetings tomorrow",
+        "when am I free on friday",
+        "what's my schedule this week",
+        "when is my next meeting",
+        "am I busy this evening",
     ],
     "volume": [
         "what's the volume",

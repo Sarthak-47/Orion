@@ -89,6 +89,7 @@ class Conversation:
     last_trace: Trace | None = None
     on_trace: Callable[[Trace], None] = lambda _trace: None
     fillers: FillerPicker = field(default_factory=FillerPicker)
+    mail_connected: bool = False  # mail and calendar tools are there (tells the brain it can use them)
 
     def record(self, trace: Trace) -> None:
         self.last_trace = trace
@@ -99,7 +100,7 @@ class Conversation:
         # Reminders go only to the brain; history keeps the plain question.
         reminders = (f"({tool_hint})\n" if tool_hint else "") + turn_hint(user_text)
         return [
-            {"role": "system", "content": system_prompt()},
+            {"role": "system", "content": system_prompt(mail=self.mail_connected)},
             *recent,
             {"role": "user", "content": user_text + "\n\n" + reminders},
         ]

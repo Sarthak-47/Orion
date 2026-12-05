@@ -426,9 +426,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="self-check: is everything working? (and fix it)")
     parser.add_argument("--enroll", action="store_true", help="teach ORION your voice (about 30 seconds)")
     parser.add_argument("--forget-voice", action="store_true", help="delete your saved voiceprint")
+    parser.add_argument("--fake-mail", action="store_true", help="try mail and calendar on a test inbox")
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    if args.fake_mail:
+        cfg.tools.mail = "fake"
+        print("Mail and calendar: the fake test inbox (not your real mail).")
     print(f"ORION {__version__}")
     if args.check:
         from orion.selfcheck import main as self_check

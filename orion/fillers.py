@@ -33,6 +33,10 @@ SLOW_TOOLS = frozenset(
         "run_routine",
         "type_text",
         "open_app",
+        "check_inbox",
+        "urgent_emails",
+        "search_mail",
+        "read_email",
     }
 )
 

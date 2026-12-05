@@ -15,7 +15,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 3a: your voice, apps, media, reminders.** After `python -m orion --enroll`, only your voice can make ORION act or go online. "Open Spotify", "close Chrome", "pause", "next song", "set a timer for 10 minutes", "remind me to call mom at 6 pm".
 - ✅ **Phase 3b: typing, websites, routines, documents.** "Type 'buy milk' into Notepad", "search YouTube for ...", "remind me every weekday at 9", routines like "study mode", and "make a PowerPoint on black holes" (saved in `output\`).
 - ✅ **Phase 3c: tray, capsule, cursor mode, ask about an area.** Tray icon and panel, a status capsule at the top of the screen, the orb riding along with your mouse, Ctrl+Alt+B to show/hide it, Ctrl+Alt+P to ask about a box you drag on screen; ORION's windows are hidden from screenshots.
-- Next: **Phase 4**, mail and calendar (fake inbox first, then Gmail read-only).
+- ✅ **Phase 4a: mail and calendar on a test inbox.** "Any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?". Try it with `--fake-mail`. Emails are summarised by a separate brain call that can't act, scams are marked, and in a request that read an email ORION takes no action at all.
+- Next: **Phase 4b**, your real Gmail and Google Calendar (read-only).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -56,6 +57,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
 | `python -m orion --enroll` | Teach ORION your voice (30 seconds); then only your voice can make it act. `--forget-voice` deletes it. |
+| `python -m orion --fake-mail` | Try mail and calendar on a test inbox (not your real mail). |
 | `python -m orion --check` | Self-check: is everything working? Offers to fix what it can. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's voice. |
 

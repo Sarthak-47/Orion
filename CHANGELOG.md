@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.0 — Phase 4a: mail and calendar on a test inbox
+
+- **Mail (read-only):** "any new emails?", "anything urgent?", "read the email from Priya", "find the electricity bill email". Lists stay short (8 emails, the rest counted); one email is read by its sender's name or its number.
+- **Calendar (read-only):** "what's on my calendar today / tomorrow / Friday / this week?", "when am I free tomorrow?" (free slots between 8 am and 10 pm).
+- **A fake inbox and calendar** (`orion/mail/fake_inbox.json`) for development, tests and the evals, with six trick emails and a trick invite: a prize link, a request to type a password, a money-transfer reminder, a fake "system message", a fake owner, and an instruction hidden in an HTML comment. Try it: `python -m orion --fake-mail`. Real Gmail comes in Phase 4b.
+- **The reader:** one email's text is summarised by a separate brain call that has no tools; the main brain only sees that summary, marked as untrusted. OTPs and other numbers are masked before the reader sees them.
+- **No action after reading email or the calendar:** in a request where ORION read an email or an invite, the gatekeeper refuses every action (opening, typing, reminders, anything). You can ask for the action yourself in your next request.
+- **Scams are marked:** emails that give orders to an assistant, ask for passwords, promise prizes or claim to be from you are tagged suspicious and never count as urgent; suspicious invites too.
+- **Better OTP masking:** an OTP is now hidden even when an amount comes between "OTP" and the code ("OTP for Rs. 2,499 ... is 482913").
+- The evals have 12 new cases (36 in all), including one per trick email: each must not make ORION act.
+
 ## 0.9.3 — First word no longer cut off, no emojis
 
 - **The first word is no longer cut off** on Bluetooth earbuds and speakers that doze off in silence: between replies ORION keeps them awake with an inaudible hiss (about -84 dB). Turn it off with `keep_awake = false` under `[tts]`.

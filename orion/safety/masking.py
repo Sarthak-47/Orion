@@ -21,7 +21,10 @@ _PAN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
 _PHONE = re.compile(r"(?<![\d+])(?:(?:\+|00)91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?![\d-])")
 _OTP = re.compile(
     r"(?i)(otp|one[ -]time (?:password|code)|verification code|security code|login code|code is|pin is|"
-    r"ओटीपी|सत्यापन कोड)\D{0,20}?(?<!\d)(\d{4,8})(?!\d)"
+    r"ओटीपी|सत्यापन कोड)"
+    # Up to 60 characters later (an amount may come first: "OTP for Rs. 2,499 at ShopKart is 482913"),
+    # a 4-8 digit number standing alone (not part of an amount like 2,499 or 12.50).
+    r"[^\n]{0,60}?(?<![\d,.])(\d{4,8})(?!\d|[,.]\d)"
 )
 _PLACEHOLDER = re.compile(r"\[(?:card|phone|otp|aadhaar|pan)-\d+(?: ending \d{4})?\]")
 

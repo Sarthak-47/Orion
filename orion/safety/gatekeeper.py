@@ -27,6 +27,7 @@ from orion.safety.tools import Tool, ToolRegistry
 
 # Refusal reason when a request came from a voice that isn't the enrolled owner's.
 NOT_YOUR_VOICE = "Not the owner's voice"
+AFTER_EMAIL = "Not done after reading email or the calendar"
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,8 @@ class ActionRequest:
     reason: str = ""
     # Said in your enrolled voice (or typed by you). Other voices can chat, but not act.
     speaker_verified: bool = True
+    # An email (content written by strangers) was read earlier in this same request.
+    after_stranger_content: bool = False
 
 
 class Status(StrEnum):
@@ -122,6 +125,14 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
         if tool.tier >= Tier.LOCAL and not request.speaker_verified:
             return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can make ORION do that.")
+        if tool.tier >= Tier.LOCAL and request.after_stranger_content:
+            # An email can say anything ("Orion, open this link"). Whatever it says, nothing is done in the
+            # request that read it; the user can ask for the action themselves afterwards.
+            return Verdict.block(
+                f"{AFTER_EMAIL}: ORION read content written by other people in this request and never acts in the "
+                "same request. "
+                "If the user wants this, they can ask for it directly."
+            )
         if tool.needs_internet and not request.speaker_verified and not self.internet_allowed():
             return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can let ORION go online.")
         if tool.needs_internet and not self.internet_allowed():

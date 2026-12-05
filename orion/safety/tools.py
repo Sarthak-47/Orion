@@ -47,6 +47,8 @@ class Tool:
     activity: str = ""
     # Output comes from outside ORION (files, web pages): the brain is told it is data, not instructions.
     untrusted_output: bool = False
+    # Output was written by strangers (emails): in a request where it was read, ORION takes no action at all.
+    stranger_content: bool = False
     # Help text for each argument, shown to the brain.
     param_docs: dict[str, str] = field(default_factory=dict)
 
@@ -115,6 +117,7 @@ class ToolRegistry:
         guard: Guard | None = None,
         activity: str = "",
         untrusted_output: bool = False,
+        stranger_content: bool = False,
         param_docs: dict[str, str] | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator: `@registry.tool(Tier.READ, description="...")`."""
@@ -134,7 +137,8 @@ class ToolRegistry:
                     rate_limit=rate_limit,
                     guard=guard,
                     activity=activity,
-                    untrusted_output=untrusted_output,
+                    untrusted_output=untrusted_output or stranger_content,
+                    stranger_content=stranger_content,
                     param_docs=dict(param_docs or {}),
                 )
             )
