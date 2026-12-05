@@ -27,6 +27,7 @@ class TrayActions:
     self_check: Callable[[], None] = lambda: None
     show_debug: Callable[[], None] = lambda: None
     open_output: Callable[[], None] = lambda: None
+    google_sign_in: Callable[[], None] = lambda: None
     quit: Callable[[], None] = lambda: None
     states: dict[str, Callable[[], bool]] = field(default_factory=dict)  # "quiet", "internet", "orb", "cursor"
 
@@ -115,6 +116,7 @@ class Tray:
         self._add("What ORION sees", actions.show_debug)
         self._add("Self-check", actions.self_check)
         self._add("Open ORION's documents folder", actions.open_output)
+        self._add("Connect Google (sign in again)", actions.google_sign_in)
         self.menu.addSeparator()
         self._add("Quit ORION", actions.quit)
         self.menu.aboutToShow.connect(self._sync)

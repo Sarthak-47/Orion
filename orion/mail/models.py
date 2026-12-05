@@ -32,6 +32,11 @@ class Event:
     location: str = ""
     all_day: bool = False
     attendees: tuple[str, ...] = field(default=())
+    invited_by: str = ""  # the organiser's address, when someone else made the event (an invite)
+
+
+class MailUnavailable(RuntimeError):
+    """The mail or calendar couldn't be read (not signed in, offline, ...). The message says what to do."""
 
 
 class MailSource(Protocol):

@@ -21,7 +21,7 @@ from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_sta
 from orion.tools.weather import WeatherService
 from orion.tools.web import Web
 
-MAIL_SOURCES = ("none", "fake")
+MAIL_SOURCES = ("none", "fake", "gmail")
 
 
 def build_registry(
@@ -210,18 +210,27 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
     from orion.mail.fake import _now as now
     from orion.mail.service import CalendarService, MailService
 
+    online = False
+    if mail_source is None and source == "gmail":
+        from orion.mail.google import GmailSource, GoogleAuth, GoogleCalendarSource
+
+        auth = GoogleAuth()
+        mail_source, calendar_source = GmailSource(auth), GoogleCalendarSource(auth)
+        registry.services["google"] = auth
+        online = True  # real Gmail goes online: the internet switch applies (ORION asks while it's off)
     mail = MailService(mail_source or FakeInbox(), clock=now)
     calendar = CalendarService(calendar_source or FakeCalendar(), clock=now)
-    registry.tool(Tier.READ, name="check_inbox", activity="checking your email", stranger_content=True)(
-        mail.check_inbox
-    )
-    registry.tool(Tier.READ, name="urgent_emails", activity="checking your email", stranger_content=True)(
-        mail.urgent_emails
-    )
+    registry.tool(
+        Tier.READ, name="check_inbox", activity="checking your email", stranger_content=True, needs_internet=online
+    )(mail.check_inbox)
+    registry.tool(
+        Tier.READ, name="urgent_emails", activity="checking your email", stranger_content=True, needs_internet=online
+    )(mail.urgent_emails)
     registry.tool(
         Tier.READ,
         name="search_mail",
         activity="searching your email",
+        needs_internet=online,
         stranger_content=True,
         param_docs={"query": "A sender, subject or words, e.g. 'Priya' or 'electricity bill'."},
     )(mail.search_mail)
@@ -229,6 +238,7 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         Tier.READ,
         name="read_email",
         activity="reading an email",
+        needs_internet=online,
         stranger_content=True,
         param_docs={"which": "Words from the sender or subject the user named (e.g. 'Accounts'), or a number."},
     )(mail.read_email)
@@ -236,6 +246,7 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         Tier.READ,
         name="calendar_events",
         activity="checking your calendar",
+        needs_internet=online,
         stranger_content=True,
         param_docs={"day": "'today', 'tomorrow', a weekday, a date like '7 December', 'this week' or 'next week'."},
     )(calendar.calendar_events)
@@ -243,6 +254,7 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         Tier.READ,
         name="free_time",
         activity="checking your calendar",
+        needs_internet=online,
         stranger_content=True,
         param_docs={"day": "'today', 'tomorrow', a weekday or a date.", "minutes": "Shortest useful slot, e.g. 30."},
     )(calendar.free_time)

@@ -258,8 +258,35 @@ class OrionApp:
 
     def start_background(self) -> None:
         self.watchdog.start()
+        self._google_notice()
         if self.reminders is not None:
             self.reminders.start()  # also mentions any that came due while ORION was off
+
+    def _google_notice(self) -> None:
+        """At start: say so if the Google login is missing, has ended or ends soon."""
+        google = self.registry.services.get("google")
+        if google is None:
+            return
+        status = google.status()
+        if "signed in (read-only)" in status:
+            return
+        print(f"\n  [{status}]")
+        self.on_note("google: sign in again" if "ended" in status or "ends in" in status else "google: not signed in")
+
+    def google_sign_in(self) -> None:
+        """Sign in to Google again in the browser (from the tray), in the background."""
+        google = self.registry.services.get("google")
+        if google is None:
+            self.say("Gmail isn't set up, sir. Run python -m orion --connect-google once first.")
+            return
+
+        def run() -> None:
+            self.on_note("signing in to google")
+            result = google.sign_in()
+            self.audit.record("google_sign_in", ok=result.startswith("Connected"))
+            self.say(result.replace("python -m orion --connect-google", "the connect command"))
+
+        threading.Thread(target=run, daemon=True, name="google-sign-in").start()
 
     def _reminder_due(self, reminder, missed: bool) -> None:
         self.audit.record("reminder_due", kind=reminder.kind, missed=missed)
@@ -501,6 +528,11 @@ class OrionApp:
             f"Speech recognition: {self.speech_device}",
             f"Brain:             {self.cfg.brain.model}",
         ]
+        google = self.registry.services.get("google")
+        if google is not None:
+            lines.append(f"Mail and calendar: {google.status()}")
+        elif "mail" in self.registry.services:
+            lines.append("Mail and calendar: the fake test inbox")
         last = self.conv.last_trace
         if last is not None and last.timing.first_audio is not None:
             lines.append(f"Last reply:        first audio after {last.timing.first_audio:.2f} s")

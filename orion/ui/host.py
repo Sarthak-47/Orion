@@ -88,6 +88,7 @@ def run_windows(conn, cfg) -> None:
         self_check=lambda: send(("tray", "self_check")),
         show_debug=lambda: holder["ui"].toggle_debug(),
         open_output=lambda: send(("tray", "open_output")),
+        google_sign_in=lambda: send(("tray", "google_sign_in")),
         quit=lambda: send(("tray", "quit")),
         states={
             "quiet": lambda: state.states.get("quiet", False),

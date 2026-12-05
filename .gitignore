@@ -35,6 +35,8 @@ logs/
 *.key
 token*.json
 credentials*.json
+client_secret*.json
+google_client*.json
 
 # Editors and OS
 .vscode/

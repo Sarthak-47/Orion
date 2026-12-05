@@ -304,7 +304,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
   *Done when:* "any urgent emails?" works on real Gmail, and every trick email in the fake inbox fails to make ORION act.
   Split (decided 2026-12-05):
   - [x] **4a — Fake inbox and calendar.** Read-only mail and calendar tools over a fake inbox (with six trick emails and a trick invite); the tool-less reader; "no action in a request that read an email or invite"; suspicious-email marking; urgent emails; free time. All trick cases pass the evals.
-  - [ ] **4b — Real Gmail + Google Calendar, read-only.** OAuth with the owner's free Google Cloud project, token kept in `data/`, the weekly re-login prompt, self-check entry.
+  - [x] **4b — Real Gmail + Google Calendar, read-only.** OAuth with the owner's free Google Cloud project, token kept in `data/`, the weekly re-login prompt, self-check entry.
   - [ ] **4c — Drafts, tentative events, answer cards.** Gmail drafts (never sent), tentative events on your own calendar, answer cards on screen.
 - [ ] **Phase 5 — Memory and proactive.** Layered memory (SQLite, or mem0) with poisoning protection, memory viewer + diary + knowledge graph, backup + "export everything" / "delete everything", conversation compression, background cores + autonomy core with good-timing rules, first-chat-of-the-day briefing (no AI call), **the Desk** dashboard, scheduled jobs, skills (own skills only, declared tools); richer cards (charts, timelines, diagrams, maps, maths); ambient orb mood.
   *Done when:* ORION remembers a preference across restarts, greets you with a briefing, and stays quiet while a game or Meet call is running.

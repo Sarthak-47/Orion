@@ -83,8 +83,9 @@ internet = false
 # Folders ORION may read (read-only). Empty means Documents, Downloads and Desktop.
 # Secrets (.env, .ssh, keys, browser logins, ...) are always blocked, wherever they are.
 read_folders = []
-# Mail and calendar (read-only): "none" until connected, or "fake" to try ORION on a test inbox
-# and calendar (also: python -m orion --fake-mail). Real Gmail comes in Phase 4b.
+# Mail and calendar (read-only): "none", "gmail" (your Gmail and Google Calendar), or "fake" to try
+# ORION on a test inbox and calendar (also: python -m orion --fake-mail).
+# Connecting Gmail: python -m orion --connect-google (it sets mail = "gmail" in data/settings.toml).
 mail = "none"
 
 [power]

@@ -16,7 +16,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 3b: typing, websites, routines, documents.** "Type 'buy milk' into Notepad", "search YouTube for ...", "remind me every weekday at 9", routines like "study mode", and "make a PowerPoint on black holes" (saved in `output\`).
 - ✅ **Phase 3c: tray, capsule, cursor mode, ask about an area.** Tray icon and panel, a status capsule at the top of the screen, the orb riding along with your mouse, Ctrl+Alt+B to show/hide it, Ctrl+Alt+P to ask about a box you drag on screen; ORION's windows are hidden from screenshots.
 - ✅ **Phase 4a: mail and calendar on a test inbox.** "Any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?". Try it with `--fake-mail`. Emails are summarised by a separate brain call that can't act, scams are marked, and in a request that read an email ORION takes no action at all.
-- Next: **Phase 4b**, your real Gmail and Google Calendar (read-only).
+- ✅ **Phase 4b: your real Gmail and Google Calendar, read-only.** Sign in once with your own free Google Cloud project (see "Connect your Gmail" below); the login is kept encrypted on your PC.
+- Next: **Phase 4c**, email drafts (never sent), tentative events and answer cards.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -58,12 +59,29 @@ The first run downloads the models (about 7 GB) into `models/`.
 | `python -m orion --no-orb` | Voice mode without the orb window. |
 | `python -m orion --enroll` | Teach ORION your voice (30 seconds); then only your voice can make it act. `--forget-voice` deletes it. |
 | `python -m orion --fake-mail` | Try mail and calendar on a test inbox (not your real mail). |
+| `python -m orion --connect-google` | Sign in to your Gmail and Google Calendar (read-only). `--disconnect-google` signs out and deletes the login. |
 | `python -m orion --check` | Self-check: is everything working? Offers to fix what it can. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's voice. |
 
 Shared defaults (model, talk key, shortcuts) are in [config/orion.toml](config/orion.toml). Your own choices (the internet switch, `--voices`) go to `data/settings.toml`, which stays on your PC and is never committed.
 
 **Internet:** off to begin with. When a task needs it, ORION asks first (your "yes" covers that request only). Say "turn on the internet" or "go offline" to switch it; it stays that way until you change it.
+
+## Connect your Gmail
+
+ORION reads your Gmail and Google Calendar through Google's own APIs, **read-only**: it can't send, delete or change anything. It uses a Google Cloud project that you make yourself, so no one else's app ever sees your mail. It's free and takes about 10 minutes, once.
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com), sign in with the Google account whose mail you want, and create a project (any name, e.g. "ORION"). No billing is needed.
+2. **APIs & Services > Library:** enable the **Gmail API** and the **Google Calendar API**.
+3. **APIs & Services > OAuth consent screen** (Google Auth Platform): choose **External**, fill in an app name and your email. Leave it in **Testing**, and under **Audience > Test users** add your own Gmail address.
+4. **Clients > Create client:** type **Desktop app**. Download the JSON file and save it as `data\google_client.json` in this folder (it is git-ignored and never committed).
+5. Run `.venv\Scripts\python.exe -m orion --connect-google`. Your browser opens Google's sign-in page: sign in there yourself and allow both read-only boxes (Gmail and Calendar). Google will warn that the app isn't verified; that's your own app, so choose **Continue**.
+
+That's it: ORION now uses your real mail and calendar (`mail = "gmail"` is saved in `data/settings.toml`). The login is encrypted with Windows (DPAPI) in `data/google_login.bin`; ORION never sees or stores your password.
+
+- **Weekly sign-in:** Google ends logins of apps in Testing after 7 days. ORION tells you when it's ending; sign in again from the tray menu (**Connect Google**) or with `--connect-google`.
+- **Internet:** reading Gmail needs the internet, so while the internet switch is off ORION asks first, as for any online task.
+- **Safety:** everything in an email or an invite is treated as someone else's words. It is summarised by a brain call that can't act, and in a request that read an email or your calendar ORION takes no action at all.
 
 ## Development
 

@@ -89,8 +89,8 @@ class ToolsConfig:
     # your command ("turn on the internet" / "go offline"); the choice is saved in data/settings.toml.
     internet: bool = False
     read_folders: list[str] = field(default_factory=list)  # empty: Documents, Downloads, Desktop
-    # Mail and calendar: "none" (not connected), or "fake" (the test inbox and calendar, for trying it
-    # out; also `python -m orion --fake-mail`). Real Gmail comes in Phase 4b.
+    # Mail and calendar (read-only): "none", "gmail" (your Gmail and Google Calendar; sign in with
+    # `python -m orion --connect-google`), or "fake" (a test inbox; also `python -m orion --fake-mail`).
     mail: str = "none"
 
 

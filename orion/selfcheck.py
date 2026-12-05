@@ -302,6 +302,26 @@ def check_internet(internet_on: bool) -> list[Check]:
         ]
 
 
+def check_google(cfg: Config) -> list[Check]:
+    if cfg.tools.mail != "gmail":
+        return []
+    from orion.mail.google import CLIENT_FILE, GoogleAuth
+
+    status = GoogleAuth().status()
+    if not CLIENT_FILE.exists():
+        return [Check("Gmail and Calendar", Status.FAIL, status, "See 'Connect your Gmail' in the README.")]
+    if "signed in (read-only)" in status:
+        return [Check("Gmail and Calendar", Status.OK, status)]
+    return [
+        Check(
+            "Gmail and Calendar",
+            Status.WARN,
+            status,
+            "Sign in again: tray menu > Connect Google, or python -m orion --connect-google",
+        )
+    ]
+
+
 def run_checks(
     cfg: Config, orion_running: bool = False, skip_audio: bool = False, internet_on: bool | None = None
 ) -> list[Check]:
@@ -314,6 +334,7 @@ def run_checks(
         lambda: check_gpu(low_mb=_RUNNING_LOW_VRAM_MB if orion_running else LOW_VRAM_MB),
         check_disks,
         lambda: check_internet(internet_on),
+        lambda: check_google(cfg),
     ):
         try:
             results += group()

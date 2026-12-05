@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0 — Phase 4b: your real Gmail and Google Calendar, read-only
+
+- **Real Gmail and Google Calendar:** everything from Phase 4a ("any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?") now works on your own mail and calendar. Read-only: ORION asks Google only for `gmail.readonly` and `calendar.readonly`.
+- **Your own Google Cloud project:** a free project you make once (see "Connect your Gmail" in the README), then `python -m orion --connect-google`. Sign-in happens in your browser on Google's own page, with PKCE and a one-time local address; ORION never sees your password. `--disconnect-google` revokes the login and deletes it.
+- **The login is kept encrypted** with Windows (DPAPI, `orion/secrets.py`) in `data/google_login.bin`, readable only by your Windows account on this PC.
+- **Weekly sign-in:** Google ends test-app logins after 7 days. ORION says so at start when the login has ended or ends within a day, the panel and the self-check show how long is left, and the tray has **Connect Google** to sign in again.
+- **Quick:** an inbox check fetches the list and the emails' headers in parallel and keeps them for a minute; the whole text of an email is fetched only when you ask to read it. Searching uses Gmail's own search, over all your mail. HTML emails are turned into plain text, without styles, scripts or hidden comments.
+- **Invites are marked:** calendar events made by someone else show who sent the invite.
+- **Plain problems:** not signed in, an ended login, no internet or a switched-off API become one plain sentence that ORION says, instead of an error.
+- Reading Gmail goes online, so the internet switch applies: while it's off, ORION asks first.
+- Tests run against a fake Google (no network, no account): sign-in through the local address, token refresh, ended logins, Gmail lists, search and full text, HTML, calendar times and invites.
+
 ## 0.10.0 — Phase 4a: mail and calendar on a test inbox
 
 - **Mail (read-only):** "any new emails?", "anything urgent?", "read the email from Priya", "find the electricity bill email". Lists stay short (8 emails, the rest counted); one email is read by its sender's name or its number.

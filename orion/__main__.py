@@ -400,6 +400,7 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
             "toggle_internet": lambda: app.set_internet(not app.internet),
             "self_check": lambda: _self_check_in_background(app, cfg, holder["ui"].presence),
             "open_output": open_output,
+            "google_sign_in": app.google_sign_in,
             "quit": quit_orion,
         },
         levels=lambda: (speaker.speaking, speaker.level, recorder.level, app.quiet),
@@ -415,6 +416,29 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
         quit_now.set()
 
 
+def _google_login(connect: bool) -> int:
+    """Sign in to Google in the browser (or sign out), and switch ORION's mail to Gmail (or off)."""
+    from orion.mail.google import CLIENT_FILE, GoogleAuth, setup_help
+    from orion.settings import save_user_settings
+
+    auth = GoogleAuth()
+    if not connect:
+        print(auth.sign_out())
+        save_user_settings({"tools": {"mail": "none"}})
+        return 0
+    if not CLIENT_FILE.exists():
+        print(setup_help())
+        return 1
+    print("Opening Google's sign-in page in your browser. Sign in there and allow read-only Gmail and Calendar.")
+    result = auth.sign_in()
+    print(result)
+    if result.startswith("Connected"):
+        save_user_settings({"tools": {"mail": "gmail"}})
+        print("ORION will use your Gmail and Google Calendar from its next start.")
+        return 0
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # Hindi text in the Windows console
@@ -427,9 +451,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--enroll", action="store_true", help="teach ORION your voice (about 30 seconds)")
     parser.add_argument("--forget-voice", action="store_true", help="delete your saved voiceprint")
     parser.add_argument("--fake-mail", action="store_true", help="try mail and calendar on a test inbox")
+    parser.add_argument("--connect-google", action="store_true", help="sign in to Gmail + Calendar (read-only)")
+    parser.add_argument("--disconnect-google", action="store_true", help="sign out of Google and delete the login")
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    if args.connect_google or args.disconnect_google:
+        return _google_login(connect=args.connect_google)
     if args.fake_mail:
         cfg.tools.mail = "fake"
         print("Mail and calendar: the fake test inbox (not your real mail).")
