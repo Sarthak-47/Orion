@@ -310,7 +310,7 @@ def check_google(cfg: Config) -> list[Check]:
     status = GoogleAuth().status()
     if not CLIENT_FILE.exists():
         return [Check("Gmail and Calendar", Status.FAIL, status, "See 'Connect your Gmail' in the README.")]
-    if "signed in (read-only)" in status:
+    if status.startswith("Google: connected,"):
         return [Check("Gmail and Calendar", Status.OK, status)]
     return [
         Check(

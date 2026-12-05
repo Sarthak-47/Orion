@@ -272,6 +272,8 @@ def voice_loop(
         elif key == keyboard.Key.esc and speaker.speaking:
             interrupt.set()
             speaker.stop()
+        elif key == keyboard.Key.esc and ui is not None and hasattr(ui, "clear_cards"):
+            ui.clear_cards()  # Esc while ORION is quiet: put the cards away
 
     def on_release(key) -> None:
         if key in talk_keys and held.is_set():
@@ -410,6 +412,7 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     )
     ui = UiClient(cfg.ui, side)
     holder["ui"] = ui
+    app.on_card = ui.show_card
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=ui.presence, ui=ui, events=events))
     finally:

@@ -26,8 +26,8 @@ GROUPS: dict[str, list[str]] = {
     "weather": ["weather"],
     "files": ["read_file", "list_folder"],
     "screen": ["read_screen"],
-    "mail": ["check_inbox", "urgent_emails", "search_mail", "read_email"],
-    "calendar": ["calendar_events", "free_time"],
+    "mail": ["check_inbox", "urgent_emails", "search_mail", "read_email", "draft_reply", "draft_email"],
+    "calendar": ["calendar_events", "free_time", "add_tentative_event"],
     "volume": ["volume_status", "volume_up", "volume_down", "set_volume", "mute", "unmute"],
 }
 
@@ -129,6 +129,9 @@ EXAMPLES: dict[str, list[str]] = {
         "read me the latest email",
         "anything important in my inbox",
         "did the placement cell send anything",
+        "reply to priya saying I'll be there",
+        "draft an email to my professor asking for an extension",
+        "write back to the college office",
     ],
     "calendar": [
         "what's on my calendar today",
@@ -137,6 +140,9 @@ EXAMPLES: dict[str, list[str]] = {
         "what's my schedule this week",
         "when is my next meeting",
         "am I busy this evening",
+        "add gym to my calendar tomorrow at 6",
+        "block an hour on friday to study DBMS",
+        "put the dentist on my calendar for monday at 11",
     ],
     "volume": [
         "what's the volume",

@@ -49,6 +49,9 @@ class Tool:
     untrusted_output: bool = False
     # Output was written by strangers (emails): in a request where it was read, ORION takes no action at all.
     stranger_content: bool = False
+    # A Tier 1 tool that may still run after stranger content in the same request, but only when the
+    # user's own words match this pattern ("reply to Priya's email", "add it to my calendar").
+    after_stranger_if: str = ""
     # Help text for each argument, shown to the brain.
     param_docs: dict[str, str] = field(default_factory=dict)
 
@@ -118,6 +121,7 @@ class ToolRegistry:
         activity: str = "",
         untrusted_output: bool = False,
         stranger_content: bool = False,
+        after_stranger_if: str = "",
         param_docs: dict[str, str] | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator: `@registry.tool(Tier.READ, description="...")`."""
@@ -138,6 +142,7 @@ class ToolRegistry:
                     guard=guard,
                     activity=activity,
                     untrusted_output=untrusted_output or stranger_content,
+                    after_stranger_if=after_stranger_if,
                     stranger_content=stranger_content,
                     param_docs=dict(param_docs or {}),
                 )

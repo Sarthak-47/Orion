@@ -33,7 +33,7 @@ class WindowsState:
         )
 
 
-def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str, Callable[[], None]]) -> bool:
+def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str, Callable[..., None]]) -> bool:
     """Carry out one message from the main process. False when the windows should close."""
     kind = msg[0]
     if kind == "lv":
@@ -53,6 +53,10 @@ def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str
         state.status, state.states = msg[1], dict(msg[2])
     elif kind == "tr":
         state.trace = msg[1]
+    elif kind == "card":
+        show = commands.get("show_card")
+        if show is not None:
+            show(msg[1])
     elif kind == "cmd":
         if msg[1] == "quit":
             return False
@@ -89,6 +93,7 @@ def run_windows(conn, cfg) -> None:
         show_debug=lambda: holder["ui"].toggle_debug(),
         open_output=lambda: send(("tray", "open_output")),
         google_sign_in=lambda: send(("tray", "google_sign_in")),
+        clear_cards=lambda: holder["ui"].clear_cards(),
         quit=lambda: send(("tray", "quit")),
         states={
             "quiet": lambda: state.states.get("quiet", False),
@@ -112,6 +117,8 @@ def run_windows(conn, cfg) -> None:
         "toggle_orb": ui.toggle_orb,
         "toggle_cursor": ui.toggle_cursor_mode,
         "open_area": ui.open_area_picker,
+        "show_card": ui.show_card,
+        "clear_cards": ui.clear_cards,
     }
 
     def listen() -> None:

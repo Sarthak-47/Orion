@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0 — Phase 4c: drafts, tentative events, answer cards
+
+- **Draft replies and new emails, never sent:** "reply to Priya saying 3 pm works", "draft an email to rahul@example.com asking for the notes". The draft goes to your Drafts folder (a reply lands in the same conversation thread); you check it and send it yourself. ORION's code allows exactly two writes to Google, saving a draft and adding a tentative event, and refuses anything else, sending above all.
+- **Tentative events on your own calendar:** "add gym to my calendar tomorrow at 6", "block an hour on Friday at 4 to study". No one is invited and no one is emailed; ORION says if it overlaps something. Events can't contain web addresses.
+- **Least privilege:** Google is asked for `gmail.compose` (the narrowest scope that can save drafts) and `calendar.events.owned` (events on calendars you own only). A login from 0.11 keeps reading and asks you to sign in again once for drafts.
+- **Safe after reading mail:** in a request that read an email or your calendar, ORION still takes no action, with one exception: a draft reply or a tentative event that your own words asked for ("read Priya's email and draft a reply"). A new email to an address that only an email gave needs your OK, so a trick email can't get a draft written to a stranger. Scam emails get no reply drafts.
+- **Answer cards:** dark glass cards in the top-right corner show inbox lists, your day as a table, free time, an email's summary, a saved draft or an added event. They come only from ORION's own tool results (checked data, never code), stay until you close them (x, Esc, or "Clear cards" in the tray), at most three, and are left out of screen capture. `cards = false` under `[ui]` turns them off.
+- Two more trick emails (a "refunds desk" asking for a draft with bank details, a "security team" asking for a calendar entry with a link) and eight new eval cases (44 in all); "send an email ..." now saves a draft and says so.
+- A value you said yourself (an address, a link) is no longer treated as coming from an email just because an email also contained it.
+
 ## 0.11.0 — Phase 4b: your real Gmail and Google Calendar, read-only
 
 - **Real Gmail and Google Calendar:** everything from Phase 4a ("any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?") now works on your own mail and calendar. Read-only: ORION asks Google only for `gmail.readonly` and `calendar.readonly`.

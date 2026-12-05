@@ -65,6 +65,7 @@ class UiConfig:
     orb_size: int = 200  # window size in pixels; the sphere itself is a bit over half of it (always bottom-right)
     hide_from_capture: bool = True  # ORION's windows don't appear in screenshots, recordings or screen shares
     capsule: bool = True  # the status capsule at the top of the screen during a conversation
+    cards: bool = True  # answer cards in the top-right corner (inbox lists, your day, saved drafts)
     cursor_mode: bool = False  # the orb rides along with the mouse pointer instead of sitting in the corner
 
 

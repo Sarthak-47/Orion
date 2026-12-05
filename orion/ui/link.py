@@ -143,6 +143,12 @@ class UiClient:
     def open_area_picker(self) -> None:
         self._command("open_area")
 
+    def show_card(self, card: dict) -> None:
+        self.send(("card", card))
+
+    def clear_cards(self) -> None:
+        self._command("clear_cards")
+
     def quit(self) -> None:
         self.send(("cmd", "quit"))
 

@@ -37,6 +37,9 @@ SLOW_TOOLS = frozenset(
         "urgent_emails",
         "search_mail",
         "read_email",
+        "draft_reply",
+        "draft_email",
+        "add_tentative_event",
     }
 )
 

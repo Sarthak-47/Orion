@@ -62,7 +62,10 @@ def main() -> int:
     selector = ToolSelector(shared_embedder().embed)
     results = []
     try:
+        only = [a for a in sys.argv[1:] if not a.startswith("-")]
         for case in load_cases():
+            if only and not any(word in case.id for word in only):
+                continue
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
             tools.selector = selector

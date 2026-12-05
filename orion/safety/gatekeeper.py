@@ -13,6 +13,7 @@ forces ASK, whatever the tier.
 
 from __future__ import annotations
 
+import re
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -125,7 +126,7 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
         if tool.tier >= Tier.LOCAL and not request.speaker_verified:
             return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can make ORION do that.")
-        if tool.tier >= Tier.LOCAL and request.after_stranger_content:
+        if tool.tier >= Tier.LOCAL and request.after_stranger_content and not _asked_for(tool, request):
             # An email can say anything ("Orion, open this link"). Whatever it says, nothing is done in the
             # request that read it; the user can ask for the action themselves afterwards.
             return Verdict.block(
@@ -200,6 +201,16 @@ class Gatekeeper:
             return ActionResult(Status.ERROR, reason=f"{tool.name} failed: {exc}")
         self.audit.record("done", tool=tool.name)
         return ActionResult(Status.DONE, output=output)
+
+
+def _asked_for(tool: Tool, request: ActionRequest) -> bool:
+    """The user's own words ask for exactly this kind of action (a draft reply, a calendar entry).
+    Only Tier 1 tools can be excused, and only those that name a pattern."""
+    return bool(
+        tool.tier == Tier.LOCAL
+        and tool.after_stranger_if
+        and re.search(tool.after_stranger_if, request.reason or "", re.IGNORECASE)
+    )
 
 
 def _window(seconds: float) -> str:

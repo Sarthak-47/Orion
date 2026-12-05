@@ -143,7 +143,10 @@ class GatedTools:
         tainted = frozenset(
             name
             for name, value in args.items()
-            if tool is not None and name in tool.sensitive_args and self._from_content(value)
+            if tool is not None
+            and name in tool.sensitive_args
+            and self._from_content(value)
+            and str(value).strip().lower() not in (reason or "").lower()  # the user said it: it's theirs
         )
         result = self.gatekeeper.run(
             ActionRequest(
@@ -212,6 +215,7 @@ class OrionApp:
         self._internet_once = False
         self._pending: tuple[str, float] | None = None  # (question waiting for "may I go online?", when)
         self.on_note: Callable[[str], None] = lambda _note: None  # the orb's pill
+        self.on_card: Callable[[dict], None] = lambda _card: None  # answer cards (set when there are windows)
         self.gatekeeper = Gatekeeper(
             self.registry, self.audit, internet_allowed=lambda: self.internet or self._internet_once
         )
@@ -246,6 +250,10 @@ class OrionApp:
         mail = self.registry.services.get("mail")
         if mail is not None:
             mail.summarize = self._read_email  # the tool-less reader
+        for name in ("mail", "calendar"):
+            service = self.registry.services.get(name)
+            if service is not None:
+                service.show = lambda card: self.on_card(card)
         self._quiet = threading.Event()
         self.watchdog = Watchdog(
             is_healthy=lambda: is_running(cfg.brain),
@@ -268,7 +276,7 @@ class OrionApp:
         if google is None:
             return
         status = google.status()
-        if "signed in (read-only)" in status:
+        if status.startswith("Google: connected"):
             return
         print(f"\n  [{status}]")
         self.on_note("google: sign in again" if "ended" in status or "ends in" in status else "google: not signed in")

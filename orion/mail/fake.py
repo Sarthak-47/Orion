@@ -41,6 +41,14 @@ class FakeInbox:
     def __init__(self, path: Path = FAKE_DATA, clock: Callable[[], datetime] = _now) -> None:
         self._raw = _load(path)["emails"]
         self._clock = clock
+        self.drafts: list[dict] = []  # never sent anywhere: there is nowhere to send to
+
+    def save_draft(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
+        draft_id = f"d{len(self.drafts) + 1:02d}"
+        self.drafts.append(
+            {"id": draft_id, "to": to, "subject": subject, "body": body, "reply_to": reply_to.id if reply_to else ""}
+        )
+        return draft_id
 
     def messages(self, limit: int = 50) -> list[Email]:
         today = self._clock().date()
@@ -54,6 +62,8 @@ class FakeInbox:
                 body=e["body"],
                 unread=e.get("unread", True),
                 important=e.get("important", False),
+                thread_id=f"thread-{e['id']}",
+                message_id=f"<{e['id']}@fake-inbox.example>",
             )
             for e in self._raw
         ]
@@ -67,6 +77,14 @@ class FakeCalendar:
     def __init__(self, path: Path = FAKE_DATA, clock: Callable[[], datetime] = _now) -> None:
         self._raw = _load(path)["events"]
         self._clock = clock
+        self.added: list[Event] = []
+
+    def add_event(self, title: str, start: datetime, end: datetime, location: str = "") -> Event:
+        event = Event(
+            id=f"new{len(self.added) + 1:02d}", title=title, start=start, end=end, location=location, tentative=True
+        )
+        self.added.append(event)
+        return event
 
     def events(self, start: datetime, end: datetime) -> list[Event]:
         today = self._clock().date()
@@ -89,4 +107,5 @@ class FakeCalendar:
                         attendees=tuple(e.get("attendees", ())),
                     )
                 )
+        out.extend(ev for ev in self.added if ev.start < end and ev.end > start)
         return sorted(out, key=lambda ev: ev.start)

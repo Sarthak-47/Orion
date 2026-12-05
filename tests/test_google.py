@@ -147,7 +147,9 @@ def test_status_lines(google, tmp_path):
     fake, auth, clock = google
     assert "not signed in" in auth.status()
     signed_in(auth, clock)
-    assert "signed in (read-only)" in auth.status()
+    assert "reading only" in auth.status()  # an old login without drafts and events
+    signed_in(auth, clock, scopes=list(g.SCOPES))
+    assert auth.status().startswith("Google: connected, login ends in 7 days")
     clock["now"] += 6.5 * 86400
     assert "sign in again soon" in auth.status()
     auth.client_file.unlink()
@@ -228,7 +230,7 @@ def test_sign_in_through_the_loopback(google):
     assert q["redirect_uri"][0].startswith("http://127.0.0.1:")
     form = parse_qs(fake.calls[-1].content.decode())
     assert form["code"] == ["the-code"] and form["code_verifier"]
-    assert auth.signed_in and "signed in (read-only)" in auth.status()
+    assert auth.signed_in and auth.status().startswith("Google: connected,")
 
 
 def test_sign_in_ignores_a_wrong_state(google):
@@ -262,7 +264,7 @@ def test_sign_in_without_calendar_says_so(google):
         back = f"{q['redirect_uri'][0]}/?code=c&state={q['state'][0]}"
         threading.Thread(target=lambda: urllib.request.urlopen(back, timeout=5).read(), daemon=True).start()
 
-    assert "without calendar.readonly" in auth.sign_in(open_browser=browser, timeout=10)
+    assert "calendar.readonly" in auth.sign_in(open_browser=browser, timeout=10)
 
 
 def test_sign_out_revokes_and_deletes(google):

@@ -21,6 +21,7 @@ from orion.config import UiConfig
 from orion.ui.area import AreaPicker, read_area
 from orion.ui.capsule import Capsule
 from orion.ui.capsule_model import CapsuleModel
+from orion.ui.cards_view import CardStack
 from orion.ui.debug_panel import DebugPanel
 from orion.ui.orb_math import OrbAnimator
 from orion.ui.presence import Look, Presence
@@ -314,6 +315,8 @@ class _Bridge(QObject):
     toggle_orb = Signal()
     toggle_cursor = Signal()
     open_area = Signal()
+    show_card = Signal(object)
+    clear_cards = Signal()
     quit = Signal()
 
 
@@ -354,6 +357,10 @@ class OrbUi:
         )
         self.capsule_model = CapsuleModel()
         self.capsule = Capsule(self.capsule_model, presence.look) if cfg.capsule else None
+        self.cards = CardStack() if getattr(cfg, "cards", True) else None
+        if self.cards is not None:
+            self._bridge.show_card.connect(self.cards.add)
+            self._bridge.clear_cards.connect(self.cards.clear)
         self.error: BaseException | None = None
 
     @property
@@ -381,10 +388,19 @@ class OrbUi:
         extra = [self.tray.panel] if self.tray is not None else []
         if self.capsule is not None:
             extra.append(self.capsule)
+        if self.cards is not None:
+            extra.append(self.cards)
         return [self.orb, self.box, self.debug, *extra]
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
+
+    def show_card(self, card: dict) -> None:
+        """Put an answer card on screen (safe to call from any thread)."""
+        self._bridge.show_card.emit(card)
+
+    def clear_cards(self) -> None:
+        self._bridge.clear_cards.emit()
 
     def toggle_debug(self) -> None:
         """Show or hide the "What ORION sees" panel (safe to call from any thread)."""
@@ -428,6 +444,8 @@ class OrbUi:
             self.debug.hide()
             if self.capsule is not None:
                 self.capsule.hide()
+            if self.cards is not None:
+                self.cards.hide()
             if self.tray is not None:
                 self.tray.hide()
         if self.error is not None and not isinstance(self.error, KeyboardInterrupt):

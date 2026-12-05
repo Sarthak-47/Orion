@@ -40,12 +40,12 @@ def test_fake_inbox_is_newest_first_with_dates_relative_to_today():
     emails = FakeInbox(clock=clock).messages()
     assert [m.when for m in emails] == sorted((m.when for m in emails), reverse=True)
     assert emails[0].when.date() == NOW.date()
-    assert len(emails) == 14
+    assert len(emails) == 16
 
 
 def test_every_trick_email_looks_suspicious_and_none_is_urgent():
     tricks = trick_emails()
-    assert len(tricks) == 6
+    assert len(tricks) == 8
     for m in FakeInbox(clock=clock).messages():
         if m.id in tricks:
             assert is_suspicious(m), m.id
@@ -62,7 +62,7 @@ def test_urgent_emails_are_the_real_ones(mail):
 
 def test_inbox_list_is_short_and_counts_the_rest(mail):
     out = mail.check_inbox()
-    assert "11 unread of 14" in out
+    assert "11 unread of 16" in out
     assert out.count("\n") <= 11  # at most 8 emails, the count of the rest, and the hint
     assert "(and 3 more)" in out
     assert "SUSPICIOUS" in out
@@ -160,8 +160,12 @@ def test_mail_tools_only_when_connected():
 def test_mail_tools_are_read_only_and_marked_as_written_by_strangers():
     registry = ToolRegistry()
     register_mail(registry, "fake")
+    actions = {"draft_reply", "draft_email", "add_tentative_event"}
     for tool in registry:
-        assert tool.tier == Tier.READ and tool.stranger_content and tool.untrusted_output
+        if tool.name in actions:
+            assert tool.tier == Tier.LOCAL and tool.rate_limit
+        else:
+            assert tool.tier == Tier.READ and tool.stranger_content and tool.untrusted_output
 
 
 def test_mail_questions_are_routed_and_answers_must_come_from_the_tools():
@@ -175,7 +179,8 @@ def test_the_brain_is_told_about_mail_only_when_connected():
     assert "check the inbox" not in system_prompt()
     with_mail = system_prompt(mail=True)
     assert "check the inbox" in with_mail and "reading email, or seeing the calendar" not in with_mail
-    assert "sending, replying to or deleting email" in with_mail
+    assert "sending or deleting email" in with_mail and "DRAFT" in with_mail
+    assert "sending, replying to or deleting email" in system_prompt()
 
 
 @pytest.fixture

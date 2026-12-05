@@ -24,6 +24,7 @@ import webbrowser
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from email.message import EmailMessage
 from email.utils import parseaddr
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -38,10 +39,11 @@ from orion.secrets import load_secret, save_secret
 
 CLIENT_FILE = DATA / "google_client.json"  # the OAuth client you download from Google Cloud (Desktop app)
 TOKEN_FILE = DATA / "google_login.bin"  # encrypted
-SCOPES = (
-    "https://www.googleapis.com/auth/gmail.readonly",
-    "https://www.googleapis.com/auth/calendar.readonly",
-)
+GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL_DRAFTS = "https://www.googleapis.com/auth/gmail.compose"  # the narrowest scope that can save drafts
+CALENDAR_READ = "https://www.googleapis.com/auth/calendar.readonly"
+CALENDAR_OWN_EVENTS = "https://www.googleapis.com/auth/calendar.events.owned"  # events on your own calendars only
+SCOPES = (GMAIL_READ, GMAIL_DRAFTS, CALENDAR_READ, CALENDAR_OWN_EVENTS)
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (an address, not a password)
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
@@ -50,6 +52,16 @@ CALENDAR = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 LOGIN_DAYS = 7  # Testing-mode logins end after this many days
 WARN_AFTER_DAYS = 6
 LIST_CACHE_SECONDS = 60  # "check my mail" then "read the one from Priya" shouldn't fetch everything twice
+
+# The only two things ORION ever writes to Google. Everything else (sending above all) is refused in code,
+# whatever the login would allow: gmail.compose could send, ORION never asks it to.
+WRITES = {
+    f"{GMAIL}/drafts": "saving a draft",
+    CALENDAR: "adding a tentative event",
+}
+CONNECTED = "connected"  # status line marker: everything allowed, nothing to do
+READ_ONLY_LOGIN = "connected for reading only, sign in again to allow drafts and events"
+NO_SEND = "ORION never sends email: it only saves drafts for you to send yourself."
 
 LOGIN_NEEDED = "ORION isn't signed in to Google. Run: python -m orion --connect-google"
 LOGIN_EXPIRED = (
@@ -139,7 +151,9 @@ class GoogleAuth:
         left = LOGIN_DAYS - days
         if left <= LOGIN_DAYS - WARN_AFTER_DAYS:
             return f"Google: signed in, login ends in {max(0.0, left) * 24:.0f} h (sign in again soon)"
-        return f"Google: signed in (read-only), login ends in {left:.0f} days"
+        if not all(self.has_scope(s) for s in SCOPES):
+            return f"Google: {READ_ONLY_LOGIN} (login ends in {left:.0f} days)"
+        return f"Google: {CONNECTED}, login ends in {left:.0f} days"
 
     def access_token(self) -> str:
         with self._lock:
@@ -167,6 +181,31 @@ class GoogleAuth:
             login = {**login, "access_token": data["access_token"], "expires_at": self._clock() + data["expires_in"]}
             self._save(login)
             return login["access_token"]
+
+    def has_scope(self, scope: str) -> bool:
+        return scope in (self._load() or {}).get("scopes", ())
+
+    def need_scope(self, scope: str, what: str) -> None:
+        if self.signed_in and not self.has_scope(scope):
+            raise GoogleLoginNeeded(
+                f"To {what}, ORION needs one more permission from Google. Sign in again (tray menu, Connect Google, "
+                "or python -m orion --connect-google) and tick every box."
+            )
+
+    def post(self, url: str, body: dict, params: dict | None = None) -> dict:
+        """Write to Google: only a draft or a tentative event, never anything else."""
+        if "/send" in url or url not in WRITES:
+            raise GoogleUnavailable(NO_SEND if "/send" in url or "/messages" in url else "ORION doesn't write that.")
+        headers = {"Authorization": f"Bearer {self.access_token()}"}
+        try:
+            r = self.http.post(url, json=body, params=params, headers=headers)
+        except httpx.HTTPError as exc:
+            raise GoogleUnavailable(f"Couldn't reach Google: {exc}") from exc
+        if r.status_code == 403:
+            raise GoogleUnavailable(f"Google said no (403) to {WRITES[url]}. Sign in again and tick every box.")
+        if r.status_code not in (200, 201):
+            raise GoogleUnavailable(f"Google answered {r.status_code} to {WRITES[url]}.")
+        return r.json()
 
     def get(self, url: str, params: dict | list | None = None) -> dict:
         try:
@@ -276,8 +315,8 @@ class GoogleAuth:
         )
         missing = [s.rsplit("/", 1)[-1] for s in SCOPES if s not in granted]
         if missing:
-            return f"Connected, but without {', '.join(missing)}: tick both boxes on Google's page to use everything."
-        return "Connected to Google (read-only: mail and calendar)."
+            return f"Connected, but without {', '.join(missing)}: tick every box on Google's page to use everything."
+        return "Connected to Google (reads mail and calendar, saves drafts, adds tentative events; never sends)."
 
     def sign_out(self) -> str:
         login = self._load()
@@ -344,6 +383,8 @@ def _email(msg: dict) -> Email:
         body=html.unescape(msg.get("snippet", "")),  # a short preview; the full text is fetched only to read it
         unread="UNREAD" in labels,
         important="IMPORTANT" in labels,
+        thread_id=msg.get("threadId", ""),
+        message_id=headers.get("message-id", ""),
     )
 
 
@@ -357,7 +398,12 @@ class GmailSource:
 
     def _fetch(self, query: str, limit: int) -> list[Email]:
         found = self.auth.get(f"{GMAIL}/messages", {"q": query, "maxResults": limit}).get("messages", [])
-        params = [("format", "metadata"), ("metadataHeaders", "From"), ("metadataHeaders", "Subject")]
+        params = [
+            ("format", "metadata"),
+            ("metadataHeaders", "From"),
+            ("metadataHeaders", "Subject"),
+            ("metadataHeaders", "Message-ID"),
+        ]
 
         def one(item: dict) -> Email:
             return _email(self.auth.get(f"{GMAIL}/messages/{item['id']}", params))
@@ -380,6 +426,22 @@ class GmailSource:
     def full_body(self, email: Email) -> str:
         msg = self.auth.get(f"{GMAIL}/messages/{email.id}", {"format": "full"})
         return body_text(msg.get("payload", {})) or email.body
+
+    def save_draft(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
+        """Save a draft in Gmail's Drafts. Never sent: you review and send it yourself."""
+        self.auth.need_scope(GMAIL_DRAFTS, "save drafts")
+        message = EmailMessage()
+        message["To"] = to
+        message["Subject"] = subject
+        if reply_to is not None and reply_to.message_id:
+            message["In-Reply-To"] = reply_to.message_id
+            message["References"] = reply_to.message_id
+        message.set_content(body)
+        raw = base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
+        draft: dict = {"message": {"raw": raw}}
+        if reply_to is not None and reply_to.thread_id:
+            draft["message"]["threadId"] = reply_to.thread_id
+        return self.auth.post(f"{GMAIL}/drafts", draft).get("id", "")
 
 
 # -- Google Calendar --------------------------------------------------------------------------
@@ -424,9 +486,25 @@ class GoogleCalendarSource:
                     start=begins,
                     end=ends,
                     location=item.get("location", ""),
+                    tentative=item.get("status") == "tentative",
                     all_day=all_day,
                     attendees=tuple(a.get("displayName") or a.get("email", "") for a in item.get("attendees", [])),
                     invited_by=invited_by,
                 )
             )
         return out
+
+    def add_event(self, title: str, start: datetime, end: datetime, location: str = "") -> Event:
+        """A tentative event on your own (primary) calendar. No guests, so no one is ever emailed."""
+        self.auth.need_scope(CALENDAR_OWN_EVENTS, "add events")
+        body = {
+            "summary": title,
+            "start": {"dateTime": start.replace(tzinfo=IST).isoformat(), "timeZone": "Asia/Kolkata"},
+            "end": {"dateTime": end.replace(tzinfo=IST).isoformat(), "timeZone": "Asia/Kolkata"},
+            "status": "tentative",
+            "description": "Added by ORION as tentative. Keep it, change it or delete it.",
+        }
+        if location:
+            body["location"] = location
+        made = self.auth.post(CALENDAR, body, params={"sendUpdates": "none"})
+        return Event(id=made.get("id", ""), title=title, start=start, end=end, location=location, tentative=True)

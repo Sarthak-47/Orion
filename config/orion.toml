@@ -69,6 +69,8 @@ orb_size = 200
 hide_from_capture = true
 # The status capsule at the top of the screen: what you said and ORION's reply, live.
 capsule = true
+# Answer cards in the top-right corner: inbox lists, your day, a saved draft. Close with x, Esc or the tray.
+cards = true
 # The orb follows your mouse pointer instead of sitting in the corner (also in the tray menu).
 cursor_mode = false
 

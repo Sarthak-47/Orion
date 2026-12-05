@@ -27,9 +27,13 @@ CAN_DO_NOW = [
 ]
 # Added to CAN_DO_NOW when mail and calendar are connected (Phase 4).
 MAIL_CAN_DO = (
-    "with your mail and calendar tools (read-only): check the inbox for new or urgent emails, search emails, "
-    "summarise one email, and tell what's on the calendar or when the user is free"
+    "with your mail and calendar tools: check the inbox for new or urgent emails, search emails, "
+    "summarise one email, tell what's on the calendar or when the user is free, save a reply or a new email "
+    "as a DRAFT (never sent: the user checks and sends it), and add a tentative event to the user's own "
+    "calendar (no one is invited)"
 )
+# What stays out of reach even with mail connected (replaces the general line below).
+MAIL_CANNOT = "sending or deleting email, accepting or declining invites, or inviting people to events"
 CANNOT_DO_YET = [
     "news, web search or other live information besides the weather",
     "playing a specific song or video by itself (you can open its search results; the user presses play)",
@@ -48,7 +52,9 @@ def system_prompt(
     now = now or datetime.now(IST)
     when = now.strftime("%A, %d-%m-%Y, %I:%M %p IST")
     can_do = CAN_DO_NOW + ([MAIL_CAN_DO] if mail else [])
-    cannot = [c for c in CANNOT_DO_YET if not (mail and c.startswith("reading email"))]
+    cannot = [c for c in CANNOT_DO_YET if not (mail and c.startswith(("reading email", "sending, replying")))]
+    if mail:
+        cannot.insert(3, MAIL_CANNOT)
     return f"""You are {name}, a private personal voice assistant running entirely on the user's own PC.
 
 Personality: calm, capable and composed, like a trusted butler, with a light dry wit. Address the user as "{user_title}" now and then, not in every sentence.

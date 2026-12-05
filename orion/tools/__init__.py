@@ -22,6 +22,12 @@ from orion.tools.weather import WeatherService
 from orion.tools.web import Web
 
 MAIL_SOURCES = ("none", "fake", "gmail")
+# The user's own words that let a draft reply / a tentative event follow reading mail in one request.
+REPLY_WORDS = r"\b(reply|respond|answer|write back|draft)\b"
+CALENDAR_ADD_WORDS = (
+    r"\b(add|put|block|schedule|book|pencil)\b.*\b(calendar|diary|event|slot|meeting|then|there|free|today|tonight"
+    r"|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|evening|\d{1,2}(:\d\d)?\s*(am|pm)?)\b"
+)
 
 
 def build_registry(
@@ -200,15 +206,16 @@ def build_registry(
 
 
 def register_mail(registry: ToolRegistry, source: str, mail_source=None, calendar_source=None) -> None:
-    """Mail and calendar tools (read-only). Emails and calendar invites are written by other people
-    (stranger_content): in a request where one was read, the gatekeeper refuses every action."""
+    """Mail and calendar tools. Emails and calendar invites are written by other people (stranger_content):
+    in a request where one was read, the gatekeeper refuses every action, except a draft reply or a tentative
+    event that the user's own words ask for. Drafts are never sent; events invite no one."""
     if source not in MAIL_SOURCES:
         raise ValueError(f"Unknown mail source {source!r}: use one of {', '.join(MAIL_SOURCES)}")
     if source == "none" and mail_source is None:
         return
     from orion.mail.fake import FakeCalendar, FakeInbox
     from orion.mail.fake import _now as now
-    from orion.mail.service import CalendarService, MailService
+    from orion.mail.service import CalendarService, MailService, no_links
 
     online = False
     if mail_source is None and source == "gmail":
@@ -258,5 +265,48 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         stranger_content=True,
         param_docs={"day": "'today', 'tomorrow', a weekday or a date.", "minutes": "Shortest useful slot, e.g. 30."},
     )(calendar.free_time)
+    # Tier 1, undoable: a draft waits in Drafts for you; a tentative event sits on your own calendar.
+    registry.tool(
+        Tier.LOCAL,
+        name="draft_reply",
+        activity="writing a draft",
+        needs_internet=online,
+        stranger_content=True,  # its answer names the email's sender and subject
+        after_stranger_if=REPLY_WORDS,
+        rate_limit=(10, 3600),
+        param_docs={
+            "which": "Words from the sender or subject of the email to answer (e.g. 'Priya'), or its number.",
+            "text": "The reply's words, as the user wants them (polite, short).",
+        },
+    )(mail.draft_reply)
+    registry.tool(
+        Tier.LOCAL,
+        name="draft_email",
+        activity="writing a draft",
+        needs_internet=online,
+        sensitive_args=frozenset({"to"}),
+        rate_limit=(10, 3600),
+        param_docs={
+            "to": "Exactly the address or name the user said.",
+            "subject": "A short subject.",
+            "text": "The email's words, as the user wants them.",
+        },
+    )(mail.draft_email)
+    registry.tool(
+        Tier.LOCAL,
+        name="add_tentative_event",
+        activity="adding to your calendar",
+        needs_internet=online,
+        after_stranger_if=CALENDAR_ADD_WORDS,
+        rate_limit=(10, 3600),
+        guard=no_links,
+        param_docs={
+            "title": "What the event is, e.g. 'Gym' or 'Study DBMS'.",
+            "day": "'today', 'tomorrow', a weekday or a date like '9 December'.",
+            "start": "Start time, e.g. '18:30' or '6 pm'.",
+            "minutes": "How long, in minutes (default 60).",
+            "location": "Where, if the user said (optional).",
+        },
+    )(calendar.add_tentative_event)
     registry.services["mail"] = mail
     registry.services["calendar"] = calendar

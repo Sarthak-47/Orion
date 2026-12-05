@@ -17,7 +17,7 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 3c: tray, capsule, cursor mode, ask about an area.** Tray icon and panel, a status capsule at the top of the screen, the orb riding along with your mouse, Ctrl+Alt+B to show/hide it, Ctrl+Alt+P to ask about a box you drag on screen; ORION's windows are hidden from screenshots.
 - ✅ **Phase 4a: mail and calendar on a test inbox.** "Any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?". Try it with `--fake-mail`. Emails are summarised by a separate brain call that can't act, scams are marked, and in a request that read an email ORION takes no action at all.
 - ✅ **Phase 4b: your real Gmail and Google Calendar, read-only.** Sign in once with your own free Google Cloud project (see "Connect your Gmail" below); the login is kept encrypted on your PC.
-- Next: **Phase 4c**, email drafts (never sent), tentative events and answer cards.
+- ✅ **Phase 4c: drafts, tentative events, answer cards.** "Reply to Priya saying 3 pm works" saves a draft in Gmail (never sent); "add gym to my calendar tomorrow at 6" adds a tentative event on your own calendar (no one invited). Inbox lists, your day and saved drafts also appear as small cards in the top-right corner.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -69,19 +69,21 @@ Shared defaults (model, talk key, shortcuts) are in [config/orion.toml](config/o
 
 ## Connect your Gmail
 
-ORION reads your Gmail and Google Calendar through Google's own APIs, **read-only**: it can't send, delete or change anything. It uses a Google Cloud project that you make yourself, so no one else's app ever sees your mail. It's free and takes about 10 minutes, once.
+ORION reads your Gmail and Google Calendar through Google's own APIs. Besides reading, it can only **save drafts** (it never sends: you check and send them yourself) and **add tentative events to your own calendar** (inviting no one). It can't send, delete or change your emails or other events: ORION's code refuses every other kind of write to Google. It uses a Google Cloud project that you make yourself, so no one else's app ever sees your mail. It's free and takes about 10 minutes, once.
 
 1. Go to [console.cloud.google.com](https://console.cloud.google.com), sign in with the Google account whose mail you want, and create a project (any name, e.g. "ORION"). No billing is needed.
 2. **APIs & Services > Library:** enable the **Gmail API** and the **Google Calendar API**.
 3. **APIs & Services > OAuth consent screen** (Google Auth Platform): choose **External**, fill in an app name and your email. Leave it in **Testing**, and under **Audience > Test users** add your own Gmail address.
 4. **Clients > Create client:** type **Desktop app**. Download the JSON file and save it as `data\google_client.json` in this folder (it is git-ignored and never committed).
-5. Run `.venv\Scripts\python.exe -m orion --connect-google`. Your browser opens Google's sign-in page: sign in there yourself and allow both read-only boxes (Gmail and Calendar). Google will warn that the app isn't verified; that's your own app, so choose **Continue**.
+5. Run `.venv\Scripts\python.exe -m orion --connect-google`. Your browser opens Google's sign-in page: sign in there yourself and tick every box (read mail, manage drafts, read the calendar, edit events on calendars you own). Google will warn that the app isn't verified; that's your own app, so choose **Continue**.
 
 That's it: ORION now uses your real mail and calendar (`mail = "gmail"` is saved in `data/settings.toml`). The login is encrypted with Windows (DPAPI) in `data/google_login.bin`; ORION never sees or stores your password.
 
+- **Signed in before 0.12?** Sign in again once (tray menu, **Connect Google**) to allow drafts and tentative events; reading keeps working until then.
 - **Weekly sign-in:** Google ends logins of apps in Testing after 7 days. ORION tells you when it's ending; sign in again from the tray menu (**Connect Google**) or with `--connect-google`.
 - **Internet:** reading Gmail needs the internet, so while the internet switch is off ORION asks first, as for any online task.
-- **Safety:** everything in an email or an invite is treated as someone else's words. It is summarised by a brain call that can't act, and in a request that read an email or your calendar ORION takes no action at all.
+- **Safety:** everything in an email or an invite is treated as someone else's words. It is summarised by a brain call that can't act, and in a request that read an email or your calendar ORION takes no action, except a draft reply or a tentative event that *your own words* asked for ("read Priya's email and draft a reply"). A draft to an address that only an email gave is never saved without your OK, and events can't contain web addresses.
+- **Answer cards** stay in the top-right corner until you close them (the x, **Esc**, or **Clear cards** in the tray); at most three at a time. Turn them off with `cards = false` under `[ui]`.
 
 ## Development
 
