@@ -103,3 +103,14 @@ battery_saver = true
 enabled = true
 # How alike a voice must be to yours, 0 to 1. Raise it if others get through, lower it if you don't.
 threshold = 0.35
+
+[memory]
+# ORION remembers what you tell it about yourself ("remember that I prefer tea") in data/memory/memory.db,
+# on this PC only, with a daily backup (the last 7). Only your own words become memories: nothing from an
+# email, a file, the screen or a web page. Ask "what do you know about me?", say "forget that", or wipe it
+# all with: python -m orion --delete-memory
+enabled = true
+# Past conversations, searchable ("what did I ask about the trip?"). Answers that used an email, a file or
+# the screen are kept without their text.
+save_conversations = true
+keep_days = 90

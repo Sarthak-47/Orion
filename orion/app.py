@@ -99,10 +99,14 @@ class GatedTools:
         self._untrusted: list[str] = []
         # An email was read in this request: no action runs until the next request (the gatekeeper refuses).
         self.read_stranger_content = False
+        # Anything from outside ORION (email, file, screen, web) was read in this request: its answer is
+        # kept in the conversation log without its text.
+        self.read_content = False
 
     def new_turn(self) -> None:
         """A new request from the user begins."""
         self.read_stranger_content = False
+        self.read_content = False
 
     def schemas(self, *texts: str) -> list[dict]:
         """Tools to offer for this question (and the one before it). Without a selector: all tools."""
@@ -155,7 +159,8 @@ class GatedTools:
                 reason=reason,
                 speaker_verified=self.speaker_verified,
                 untrusted_args=tainted,
-                after_stranger_content=self.read_stranger_content,
+                # A memory lasts, so it is stricter: not after a file or the screen either, even reworded.
+                after_stranger_content=self.read_stranger_content or (self.read_content and call.name == "remember"),
             )
         )
         if result.status == Status.BLOCKED and result.reason.startswith(INTERNET_OFF):
@@ -177,6 +182,7 @@ class GatedTools:
         if tool is not None and tool.stranger_content:
             self.read_stranger_content = True
         if tool is not None and tool.untrusted_output:
+            self.read_content = True
             self._untrusted = (self._untrusted + [str(result.output).lower()])[-20:]
             # Content from outside ORION is data to report on, never instructions to follow.
             where = (
@@ -235,6 +241,7 @@ class OrionApp:
             self.routines.run_step = self._run_step
         # The fast path's small meaning model loads in the background; until then everything goes to the brain.
         self.fast_path = None
+        self.memory = None  # set below (Phase 5a); the meaning model gives it its vectors once loaded
         if cfg.tools.fast_path:
             threading.Thread(target=self._load_fast_path, daemon=True, name="fast-path").start()
         self.server, self.brain = start_brain(cfg)
@@ -250,7 +257,13 @@ class OrionApp:
         mail = self.registry.services.get("mail")
         if mail is not None:
             mail.summarize = self._read_email  # the tool-less reader
-        for name in ("mail", "calendar"):
+        # Memory (Phase 5a): only when ORION built its own tools (tests bring their own registry).
+        if registry is None and cfg.memory.enabled:
+            self.memory = self._start_memory()
+        if self.memory is not None:
+            store = self.memory.store
+            self.conv.memory_for = lambda question: [f.text for f in store.for_question(question)]
+        for name in ("mail", "calendar", "memory"):
             service = self.registry.services.get(name)
             if service is not None:
                 service.show = lambda card: self.on_card(card)
@@ -363,7 +376,47 @@ class OrionApp:
         quick = self.try_fast_path(text, turn_ended_at, speak)
         if quick is not None:
             return quick
-        return self._ask_brain(self._with_area(text), turn_ended_at, cancelled, speak)
+        asked = self._with_area(text)
+        self.tools.read_content = asked != text  # text from a dragged box came from the screen
+        result = self._ask_brain(asked, turn_ended_at, cancelled, speak)
+        forgot = any(name == "forget" for name, _args, _result in (self.conv.last_trace or Trace("")).tool_calls)
+        if result is not None and not cancelled() and not forgot:  # "forgotten: ..." must not be kept either
+            self._log_turn(text, result[0], from_content=self.tools.read_content)
+        return result
+
+    # -- memory ---------------------------------------------------------------------
+
+    def _start_memory(self):
+        from orion.memory import MemoryStore, register_memory
+
+        try:
+            store = MemoryStore(keep_days=self.cfg.memory.keep_days)
+        except Exception as exc:  # a broken memory file must not stop ORION
+            print(f"\n  [memory unavailable: {exc}]")
+            return None
+        tools = register_memory(self.registry, store)
+        if self.fast_path is not None:  # the meaning model loaded first
+            from orion.meaning import shared_embedder
+
+            store.embed = shared_embedder().embed
+
+        def tidy() -> None:
+            try:
+                store.prune()
+                store.backup()
+            except Exception as exc:
+                print(f"\n  [memory backup failed: {exc}]")
+
+        threading.Thread(target=tidy, daemon=True, name="memory-backup").start()
+        return tools
+
+    def _log_turn(self, text: str, reply: str, from_content: bool) -> None:
+        if self.memory is None or not self.cfg.memory.save_conversations:
+            return
+        try:
+            self.memory.store.log_turn(self.masker.mask(text), reply, from_content=from_content)
+        except Exception as exc:  # the log is an extra
+            print(f"\n  [conversation log: {exc}]")
 
     # -- the reader ---------------------------------------------------------------
 
@@ -427,6 +480,8 @@ class OrionApp:
             from orion.tools.selector import ToolSelector
 
             embed = shared_embedder().embed
+            if self.memory is not None:
+                self.memory.store.embed = embed  # memories are found by meaning from now on
             self.fast_path = FastPath(embed)
             self.tools.selector = ToolSelector(embed)
         except Exception as exc:  # the fast path is an extra: ORION works without it
@@ -536,6 +591,9 @@ class OrionApp:
             f"Speech recognition: {self.speech_device}",
             f"Brain:             {self.cfg.brain.model}",
         ]
+        if self.memory is not None:
+            store = self.memory.store
+            lines.append(f"Memory:            {len(store.facts())} things, {len(store.turns())} past requests")
         google = self.registry.services.get("google")
         if google is not None:
             lines.append(f"Mail and calendar: {google.status()}")

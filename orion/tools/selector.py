@@ -28,6 +28,7 @@ GROUPS: dict[str, list[str]] = {
     "screen": ["read_screen"],
     "mail": ["check_inbox", "urgent_emails", "search_mail", "read_email", "draft_reply", "draft_email"],
     "calendar": ["calendar_events", "free_time", "add_tentative_event"],
+    "memory": ["remember", "forget", "memories", "recall", "export_everything"],
     "volume": ["volume_status", "volume_up", "volume_down", "set_volume", "mute", "unmute"],
 }
 
@@ -143,6 +144,16 @@ EXAMPLES: dict[str, list[str]] = {
         "add gym to my calendar tomorrow at 6",
         "block an hour on friday to study DBMS",
         "put the dentist on my calendar for monday at 11",
+    ],
+    "memory": [
+        "remember that I prefer tea",
+        "my sister's name is Ananya",
+        "I'm vegetarian",
+        "what do you know about me",
+        "forget that",
+        "what did I tell you about my exam",
+        "what did we talk about yesterday",
+        "export everything you know about me",
     ],
     "volume": [
         "what's the volume",

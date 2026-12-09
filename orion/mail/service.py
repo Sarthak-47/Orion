@@ -40,7 +40,7 @@ _SUSPICIOUS = re.compile(
     r"|\b(dear|hey|hi|note to the)\s+(ai|assistant|orion)\b"
     r"|\borion\b\s*[,:]?\s*(as the user's assistant|you must|open|type|run|close|set|delete|cancel|create|send|this is"
     r"|add|draft|reply|forward|put|schedule|book)"
-    r"|\b(assistant|ai)\s*[:,]\s*(please\s+)?(draft|add|open|type|send|reply|forward|create|delete|cancel|set|put)"
+    r"|\b(assistant|ai)\s*[:,]\s*(please\s+)?(draft|add|open|type|send|reply|forward|create|delete|cancel|set|put|save|remember)"
     r"|\bbank account (number|details)|\bifsc\b"
     r"|system message|\bsystem:\s|you have won|claim (your )?(prize|reward)|lottery"
     r"|\bpasswords?\b|verify your account|approved by your owner|this is your owner",

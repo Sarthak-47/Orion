@@ -34,6 +34,12 @@ class ToolHost(Protocol):
     def run(self, call: ToolCall, reason: str, context: str = "") -> str: ...
 
 
+MAX_HISTORY_MESSAGES = 200  # older messages are dropped for good (they're in memory if it is on)
+EARLIER_MAX = 8  # earlier requests listed in the system prompt once they leave the history
+EARLIER_CHARS = 90
+# The brain reads 4096 tokens at most and Ollama silently cuts what doesn't fit, so long answers in the
+# history (a whole document, say) must not push out the rules or the question.
+HISTORY_CHARS = 4000
 MAX_TOOL_ROUNDS = 3  # tool calls per question, so a confused model can't loop
 NUDGE = "(You answered without calling a tool. Call the right tool now, then answer briefly from its result.)"
 CANT_CHECK = "Sorry, I couldn't check that properly just now."
@@ -90,17 +96,50 @@ class Conversation:
     on_trace: Callable[[Trace], None] = lambda _trace: None
     fillers: FillerPicker = field(default_factory=FillerPicker)
     mail_connected: bool = False  # mail and calendar tools are there (tells the brain it can use them)
+    # Memory: what ORION remembers that matters for a question (None: memory is off).
+    memory_for: Callable[[str], list[str]] | None = None
 
     def record(self, trace: Trace) -> None:
         self.last_trace = trace
         self.on_trace(trace)
 
+    def earlier_requests(self) -> list[str]:
+        """The user's requests that no longer fit in the history: the cheap summary of old turns
+        (no extra brain call, so it never delays an answer)."""
+        older = self.history[: len(self.history) - len(self.recent_history())]
+        asked = [m["content"] for m in older if m["role"] == "user"][-EARLIER_MAX:]
+        return [" ".join(a.split())[:EARLIER_CHARS] for a in asked]
+
+    def recent_history(self) -> list[Message]:
+        """The newest turns that fit, whole turns only: at most history_turns and HISTORY_CHARS."""
+        start, used = len(self.history), 0
+        while start >= 2 and len(self.history) - start < 2 * self.history_turns:
+            used += sum(len(m["content"]) for m in self.history[start - 2 : start])
+            if used > HISTORY_CHARS:
+                break
+            start -= 2
+        return self.history[start:]
+
+    def remembered(self, user_text: str) -> list[str]:
+        if self.memory_for is None:
+            return []
+        try:
+            return self.memory_for(user_text)
+        except Exception:  # memory is an extra: never let it stop an answer
+            return []
+
     def messages_for(self, user_text: str, tool_hint: str = "") -> list[Message]:
-        recent = self.history[-2 * self.history_turns :]
+        recent = self.recent_history()
         # Reminders go only to the brain; history keeps the plain question.
         reminders = (f"({tool_hint})\n" if tool_hint else "") + turn_hint(user_text)
+        prompt = system_prompt(
+            mail=self.mail_connected,
+            memory=self.memory_for is not None,
+            memories=self.remembered(user_text),
+            earlier=self.earlier_requests(),
+        )
         return [
-            {"role": "system", "content": system_prompt(mail=self.mail_connected)},
+            {"role": "system", "content": prompt},
             *recent,
             {"role": "user", "content": user_text + "\n\n" + reminders},
         ]
@@ -267,6 +306,7 @@ class Conversation:
         reply = strip_thinking("".join(parts)).strip()
         timing.total = time.perf_counter() - start
         self.history += [{"role": "user", "content": user_text}, {"role": "assistant", "content": reply}]
+        del self.history[:-MAX_HISTORY_MESSAGES]
         trace.reply = reply
         self.record(trace)
         return reply, timing

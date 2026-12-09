@@ -78,6 +78,16 @@ class VoiceIdConfig:
 
 
 @dataclass
+class MemoryConfig:
+    # ORION remembers what you tell it about yourself ("remember that ...") in data/memory/memory.db,
+    # on this PC only. Say "what do you know about me?" or "forget that"; wipe it all with
+    # python -m orion --delete-memory.
+    enabled: bool = True
+    save_conversations: bool = True  # past conversations, searchable ("what did I ask about the trip?")
+    keep_days: int = 90  # conversations older than this are forgotten
+
+
+@dataclass
 class PowerConfig:
     # On battery: speech recognition on the CPU (small model) and a slower orb, to save power.
     battery_saver: bool = True
@@ -105,6 +115,7 @@ class Config:
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     power: PowerConfig = field(default_factory=PowerConfig)
     voice: VoiceIdConfig = field(default_factory=VoiceIdConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

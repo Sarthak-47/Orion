@@ -120,6 +120,35 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "Use calendar_events or free_time to look; add_tentative_event only if the user asks to add something.",
     ),
     (
+        re.compile(
+            r"\bwhat (do|did|have) you (know|remember|learn(ed|t)?|stored?|saved?) (about|on|of) me\b"
+            r"|\b(your|my|all) memories\b|\beverything you (know|remember)\b",
+            re.IGNORECASE,
+        ),
+        "Call memories for the full list (what you were given above is only a part of it).",
+    ),
+    (
+        # Something about the user, said in passing ("my best friend's name is Kabir", "I'm vegetarian").
+        re.compile(
+            r"\bmy (best friend|friend|mom|mother|dad|father|sister|brother|wife|husband|girlfriend|boyfriend|son"
+            r"|daughter|dog|cat|name|birthday|favou?rite|college|school|job|hobby)\b.{0,40}\b(is|are|studies|works|lives)\b"
+            r"|\bi(?: am|'m) (a |an )?(vegetarian|vegan|allergic|student|left-handed)\b"
+            r"|^(?!.*\?).*\bi (really |usually |always |never )?(prefer|like|love|hate|dislike|can't stand)\b",
+            re.IGNORECASE,
+        ),
+        "If the user just told you something lasting about themselves, call remember now with one short "
+        "sentence; only say you'll remember it if you called the tool.",
+    ),
+    (
+        re.compile(
+            r"\b(remember|forget|memory|did i (tell|mention)"
+            r"|last time|we talked|i told you|export (everything|all|my data))\b",
+            re.IGNORECASE,
+        ),
+        "Memory: remember keeps one short sentence about the user, forget removes one, "
+        "recall searches memory and past conversations, export_everything saves it all to a file.",
+    ),
+    (
         re.compile(r"\b(ppt|pptx|powerpoint|presentation|slides|word document|docx|pdf)\b", re.IGNORECASE),
         "Use create_document for this: write the full content yourself, then call it.",
     ),
@@ -129,6 +158,7 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
 PROMISE = re.compile(
     r"\b(let me (check|look|see|find|get|fetch)|i'?ll (check|look|get|fetch|find)"
     r"|i am (checking|looking|getting|fetching)|i'm (checking|looking|getting|fetching)"
+    r"|i(?:'ll| will) (?:\w+ ){0,3}(remember|keep (that|this|it) in mind)"
     r"|one moment|just a moment|give me a (moment|second)|hold on)\b",
     re.IGNORECASE,
 )
@@ -140,7 +170,7 @@ _TOOL_NAMES = re.compile(
     r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document"
     r"|volume_status|volume_up|volume_down|set_volume|mute|unmute"
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
-    r"|draft_reply|draft_email|add_tentative_event)\b"
+    r"|draft_reply|draft_email|add_tentative_event|remember|forget|memories|recall|export_everything)\b"
 )
 
 
@@ -178,6 +208,7 @@ FACT_TOOLS = frozenset(
         "read_email",
         "calendar_events",
         "free_time",
+        "memories",
     }
 )
 

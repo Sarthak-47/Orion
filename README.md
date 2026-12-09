@@ -18,6 +18,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 4a: mail and calendar on a test inbox.** "Any urgent emails?", "read the email from Priya", "what's on my calendar tomorrow?", "when am I free on Friday?". Try it with `--fake-mail`. Emails are summarised by a separate brain call that can't act, scams are marked, and in a request that read an email ORION takes no action at all.
 - ✅ **Phase 4b: your real Gmail and Google Calendar, read-only.** Sign in once with your own free Google Cloud project (see "Connect your Gmail" below); the login is kept encrypted on your PC.
 - ✅ **Phase 4c: drafts, tentative events, answer cards.** "Reply to Priya saying 3 pm works" saves a draft in Gmail (never sent); "add gym to my calendar tomorrow at 6" adds a tentative event on your own calendar (no one invited). Inbox lists, your day and saved drafts also appear as small cards in the top-right corner.
+- ✅ **Phase 5a: memory.** "Remember that I prefer tea", "what do you know about me?", "forget that", "what did we say about my exam?". Kept in one file on your PC; nothing in an email, a file or on the screen can plant a memory.
+- Next: **Phase 5b**, the daily briefing and speaking up at the right moment.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -60,12 +62,25 @@ The first run downloads the models (about 7 GB) into `models/`.
 | `python -m orion --enroll` | Teach ORION your voice (30 seconds); then only your voice can make it act. `--forget-voice` deletes it. |
 | `python -m orion --fake-mail` | Try mail and calendar on a test inbox (not your real mail). |
 | `python -m orion --connect-google` | Sign in to your Gmail and Google Calendar (read-only). `--disconnect-google` signs out and deletes the login. |
+| `python -m orion --export` | Save everything ORION keeps about you into one zip in `output/` (or say "export everything"). |
+| `python -m orion --delete-memory` | Delete every memory, past conversation and memory backup (asks you to type DELETE). |
 | `python -m orion --check` | Self-check: is everything working? Offers to fix what it can. |
 | `python -m orion --voices` | Listen to the voices and pick ORION's voice. |
 
 Shared defaults (model, talk key, shortcuts) are in [config/orion.toml](config/orion.toml). Your own choices (the internet switch, `--voices`) go to `data/settings.toml`, which stays on your PC and is never committed.
 
 **Internet:** off to begin with. When a task needs it, ORION asks first (your "yes" covers that request only). Say "turn on the internet" or "go offline" to switch it; it stays that way until you change it.
+
+## Memory
+
+ORION keeps what you tell it about yourself in `data/memory/memory.db`: on this PC only, never in git.
+
+- **Remembering:** say "remember that ...", or just mention something lasting ("my best friend's name is Kabir"). Your preferences, and whatever fits the question, go along with each request.
+- **Past conversations** are searchable for 90 days. An answer that used an email, a file or the screen is kept without its text.
+- **Never kept:** phone, card, OTP, Aadhaar and PAN numbers, passwords and PINs.
+- **Forgetting:** "forget that" or "forget my exam" also removes the past conversations that said it, and cleans the backups.
+- **Backups:** one copy a day, the last 7, in `data/memory/backups`. The file isn't encrypted: anyone who can use your Windows account can read it.
+- Turn it off with `enabled = false` under `[memory]`, or only the conversation log with `save_conversations = false`.
 
 ## Connect your Gmail
 

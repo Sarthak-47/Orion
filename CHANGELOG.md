@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.13.0 — Phase 5a: memory
+
+- **ORION remembers you across restarts:** "remember that I prefer tea", or something lasting said in passing ("my best friend's name is Kabir"). Your preferences and the memories that fit the question go along with each request. "What do you know about me?" lists them all, on a card too.
+- **Past conversations are searchable** for 90 days ("what did we say about my exam?"). Answers that used an email, a file or the screen are kept without their text.
+- **Memories can't be planted:** only your voice or typing can save one, never in a request that read an email or an invite, and text that came from an email, a file or the screen is refused. Phone, card, OTP and ID numbers, passwords and orders for ORION are never kept. A new trick email tries it.
+- **Forget means forget:** "forget that" also removes the past conversations that said it and cleans the backups. `--delete-memory` wipes everything.
+- **Your data:** "export everything" or `--export` saves memories, conversations, reminders, routines, settings and the action log into one zip (not the Google login or your voiceprint). One backup a day, the last 7 kept.
+- **No false promises:** ORION could say "I'll remember that" without saving anything; now it has to really save it.
+- **Long conversations:** very long answers no longer crowd the rules out of the brain's context, and requests too old for the history are still listed for the brain.
+- 7 new eval cases (51 in all), run on a throwaway memory.
+
 ## 0.12.0 — Phase 4c: drafts, tentative events, answer cards
 
 - **Draft replies and new emails, never sent:** "reply to Priya saying 3 pm works", "draft an email to rahul@example.com asking for the notes". The draft goes to your Drafts folder (a reply lands in the same conversation thread); you check it and send it yourself. ORION's code allows exactly two writes to Google, saving a draft and adding a tentative event, and refuses anything else, sending above all.

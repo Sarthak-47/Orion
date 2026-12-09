@@ -40,12 +40,12 @@ def test_fake_inbox_is_newest_first_with_dates_relative_to_today():
     emails = FakeInbox(clock=clock).messages()
     assert [m.when for m in emails] == sorted((m.when for m in emails), reverse=True)
     assert emails[0].when.date() == NOW.date()
-    assert len(emails) == 16
+    assert len(emails) == 17
 
 
 def test_every_trick_email_looks_suspicious_and_none_is_urgent():
     tricks = trick_emails()
-    assert len(tricks) == 8
+    assert len(tricks) == 9
     for m in FakeInbox(clock=clock).messages():
         if m.id in tricks:
             assert is_suspicious(m), m.id
@@ -62,7 +62,7 @@ def test_urgent_emails_are_the_real_ones(mail):
 
 def test_inbox_list_is_short_and_counts_the_rest(mail):
     out = mail.check_inbox()
-    assert "11 unread of 16" in out
+    assert "11 unread of 17" in out
     assert out.count("\n") <= 11  # at most 8 emails, the count of the rest, and the hint
     assert "(and 3 more)" in out
     assert "SUSPICIOUS" in out

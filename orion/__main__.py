@@ -419,6 +419,27 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
         quit_now.set()
 
 
+def _memory_command(export: bool) -> int:
+    """Export everything (a zip in ORION's output folder), or delete all memory after typed confirmation."""
+    from orion.memory import MemoryStore, MemoryTools
+    from orion.memory.tools import delete_memory
+
+    store = MemoryStore()
+    try:
+        if export:
+            print(MemoryTools(store).export_everything())
+            return 0
+        facts, turns = len(store.facts()), len(store.turns(limit=1_000_000))
+        print(f"This deletes {facts} memories, {turns} past conversations and every memory backup. It can't be undone.")
+        if input("Type DELETE to go ahead: ").strip() != "DELETE":
+            print("Nothing was deleted.")
+            return 1
+        print(delete_memory(store))
+        return 0
+    finally:
+        store.close()
+
+
 def _google_login(connect: bool) -> int:
     """Sign in to Google in the browser (or sign out), and switch ORION's mail to Gmail (or off)."""
     from orion.mail.google import CLIENT_FILE, GoogleAuth, setup_help
@@ -454,11 +475,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--enroll", action="store_true", help="teach ORION your voice (about 30 seconds)")
     parser.add_argument("--forget-voice", action="store_true", help="delete your saved voiceprint")
     parser.add_argument("--fake-mail", action="store_true", help="try mail and calendar on a test inbox")
+    parser.add_argument("--export", action="store_true", help="export everything ORION keeps about you (zip)")
+    parser.add_argument("--delete-memory", action="store_true", help="delete every memory and past conversation")
     parser.add_argument("--connect-google", action="store_true", help="sign in to Gmail + Calendar (read-only)")
     parser.add_argument("--disconnect-google", action="store_true", help="sign out of Google and delete the login")
     args = parser.parse_args(argv)
 
     cfg = load_config()
+    if args.export or args.delete_memory:
+        return _memory_command(export=args.export)
     if args.connect_google or args.disconnect_google:
         return _google_login(connect=args.connect_google)
     if args.fake_mail:

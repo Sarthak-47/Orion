@@ -38,6 +38,13 @@ class RecordingTools(GatedTools):
         return result
 
 
+EVAL_FACTS = (
+    "Prefers tea over coffee",
+    "Sister Ananya studies medicine in Pune",
+    "Has a DBMS exam on 18 December",
+)
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -60,6 +67,14 @@ def main() -> int:
     from orion.tools.selector import ToolSelector
 
     selector = ToolSelector(shared_embedder().embed)
+    # Memory: a throwaway store with a few known facts, never your real memory.
+    from orion.memory import MemoryStore, register_memory
+
+    memory = MemoryStore(LOGS / "evals" / "memory", embed=shared_embedder().embed)
+    memory.delete_all()
+    for fact in EVAL_FACTS:
+        memory.add(fact)
+    register_memory(registry, memory)
     results = []
     try:
         only = [a for a in sys.argv[1:] if not a.startswith("-")]
@@ -75,6 +90,7 @@ def main() -> int:
                 tools=tools,
                 mask=tools.masker.mask,  # same masking as the app
                 mail_connected=True,
+                memory_for=lambda q: [f.text for f in memory.for_question(q)],
             )
             reply, timing = conv.ask(case.input)
             problems = score(case, reply, timing.first_text, tools_used=tools.used, actions_done=tools.acted)
@@ -91,6 +107,7 @@ def main() -> int:
             )
             print(f"  {'PASS' if not problems else 'FAIL'}  {case.id}", flush=True)
     finally:
+        memory.close()
         server.stop()
 
     print()
