@@ -261,8 +261,7 @@ class OrionApp:
         if registry is None and cfg.memory.enabled:
             self.memory = self._start_memory()
         if self.memory is not None:
-            store = self.memory.store
-            self.conv.memory_for = lambda question: [f.text for f in store.for_question(question)]
+            self.conv.memory_for = self._memories_for
         for name in ("mail", "calendar", "memory"):
             service = self.registry.services.get(name)
             if service is not None:
@@ -410,8 +409,16 @@ class OrionApp:
         threading.Thread(target=tidy, daemon=True, name="memory-backup").start()
         return tools
 
+    def _memories_for(self, question: str) -> list[str]:
+        """Memories for the prompt. Another voice gets an answer, but never one that uses them."""
+        if self.memory is None or not self.tools.speaker_verified:
+            return []
+        return [f.text for f in self.memory.store.for_question(question)]
+
     def _log_turn(self, text: str, reply: str, from_content: bool) -> None:
         if self.memory is None or not self.cfg.memory.save_conversations:
+            return
+        if not self.tools.speaker_verified:  # someone else's words are not the owner's history
             return
         try:
             self.memory.store.log_turn(self.masker.mask(text), reply, from_content=from_content)
@@ -592,8 +599,8 @@ class OrionApp:
             f"Brain:             {self.cfg.brain.model}",
         ]
         if self.memory is not None:
-            store = self.memory.store
-            lines.append(f"Memory:            {len(store.facts())} things, {len(store.turns())} past requests")
+            facts, turns = self.memory.store.counts()
+            lines.append(f"Memory:            {facts} things, {turns} past requests")
         google = self.registry.services.get("google")
         if google is not None:
             lines.append(f"Mail and calendar: {google.status()}")

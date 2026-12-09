@@ -5,6 +5,7 @@
 - **ORION remembers you across restarts:** "remember that I prefer tea", or something lasting said in passing ("my best friend's name is Kabir"). Your preferences and the memories that fit the question go along with each request. "What do you know about me?" lists them all, on a card too.
 - **Past conversations are searchable** for 90 days ("what did we say about my exam?"). Answers that used an email, a file or the screen are kept without their text.
 - **Memories can't be planted:** only your voice or typing can save one, never in a request that read an email or an invite, and text that came from an email, a file or the screen is refused. Phone, card, OTP and ID numbers, passwords and orders for ORION are never kept. A new trick email tries it.
+- **Only for you:** with Voice ID set up, another voice gets nothing from your memory, and what it says isn't logged as yours.
 - **Forget means forget:** "forget that" also removes the past conversations that said it and cleans the backups. `--delete-memory` wipes everything.
 - **Your data:** "export everything" or `--export` saves memories, conversations, reminders, routines, settings and the action log into one zip (not the Google login or your voiceprint). One backup a day, the last 7 kept.
 - **No false promises:** ORION could say "I'll remember that" without saving anything; now it has to really save it.

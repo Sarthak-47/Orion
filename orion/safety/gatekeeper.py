@@ -126,6 +126,8 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
         if tool.tier >= Tier.LOCAL and not request.speaker_verified:
             return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can make ORION do that.")
+        if tool.owner_only and not request.speaker_verified:
+            return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner can ask about that.")
         if tool.tier >= Tier.LOCAL and request.after_stranger_content and not _asked_for(tool, request):
             # An email can say anything ("Orion, open this link"). Whatever it says, nothing is done in the
             # request that read it; the user can ask for the action themselves afterwards.

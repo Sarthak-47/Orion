@@ -77,6 +77,7 @@ ORION keeps what you tell it about yourself in `data/memory/memory.db`: on this 
 
 - **Remembering:** say "remember that ...", or just mention something lasting ("my best friend's name is Kabir"). Your preferences, and whatever fits the question, go along with each request.
 - **Past conversations** are searchable for 90 days. An answer that used an email, a file or the screen is kept without its text.
+- **Only for you:** with Voice ID set up, another voice can't hear, use or add memories, and what it says isn't logged.
 - **Never kept:** phone, card, OTP, Aadhaar and PAN numbers, passwords and PINs.
 - **Forgetting:** "forget that" or "forget my exam" also removes the past conversations that said it, and cleans the backups.
 - **Backups:** one copy a day, the last 7, in `data/memory/backups`. The file isn't encrypted: anyone who can use your Windows account can read it.

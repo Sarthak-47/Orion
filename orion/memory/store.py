@@ -253,6 +253,11 @@ class MemoryStore:
             )
             self._db.commit()
 
+    def counts(self) -> tuple[int, int]:
+        """(memories, past requests), without loading them."""
+        with self._lock:
+            return self._db.execute("SELECT (SELECT count(*) FROM facts), (SELECT count(*) FROM turns)").fetchone()
+
     def turns(self, limit: int = 1000) -> list[Turn]:
         with self._lock:
             rows = self._db.execute(

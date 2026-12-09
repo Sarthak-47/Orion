@@ -52,6 +52,8 @@ class Tool:
     # A Tier 1 tool that may still run after stranger content in the same request, but only when the
     # user's own words match this pattern ("reply to Priya's email", "add it to my calendar").
     after_stranger_if: str = ""
+    # Private even to read (memories): refused when the voice isn't the owner's.
+    owner_only: bool = False
     # Help text for each argument, shown to the brain.
     param_docs: dict[str, str] = field(default_factory=dict)
 
@@ -122,6 +124,7 @@ class ToolRegistry:
         untrusted_output: bool = False,
         stranger_content: bool = False,
         after_stranger_if: str = "",
+        owner_only: bool = False,
         param_docs: dict[str, str] | None = None,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator: `@registry.tool(Tier.READ, description="...")`."""
@@ -143,6 +146,7 @@ class ToolRegistry:
                     activity=activity,
                     untrusted_output=untrusted_output or stranger_content,
                     after_stranger_if=after_stranger_if,
+                    owner_only=owner_only,
                     stranger_content=stranger_content,
                     param_docs=dict(param_docs or {}),
                 )

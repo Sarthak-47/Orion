@@ -28,11 +28,12 @@ def register_memory(registry: ToolRegistry, store: MemoryStore) -> MemoryTools:
         activity="forgetting",
         param_docs={"what": "Words from the memory to remove, or 'that' for the last one."},
     )(tools.forget)
-    registry.tool(Tier.READ, name="memories", activity="looking in memory")(tools.memories)
+    registry.tool(Tier.READ, name="memories", activity="looking in memory", owner_only=True)(tools.memories)
     registry.tool(
         Tier.READ,
         name="recall",
         activity="looking in memory",
+        owner_only=True,
         param_docs={"query": "The topic, in a few words."},
     )(tools.recall)
     registry.tool(Tier.LOCAL, name="export_everything", activity="exporting your data")(tools.export_everything)
