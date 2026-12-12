@@ -102,6 +102,8 @@ class GatedTools:
         # Anything from outside ORION (email, file, screen, web) was read in this request: its answer is
         # kept in the conversation log without its text.
         self.read_content = False
+        # A scheduled job running on its own (Phase 5b): look-ups only.
+        self.background = False
 
     def new_turn(self) -> None:
         """A new request from the user begins."""
@@ -158,6 +160,7 @@ class GatedTools:
                 args,
                 reason=reason,
                 speaker_verified=self.speaker_verified,
+                background=self.background,
                 untrusted_args=tainted,
                 # A memory lasts, so it is stricter: not after a file or the screen either, even reworded.
                 after_stranger_content=self.read_stranger_content or (self.read_content and call.name == "remember"),
@@ -222,6 +225,13 @@ class OrionApp:
         self._pending: tuple[str, float] | None = None  # (question waiting for "may I go online?", when)
         self.on_note: Callable[[str], None] = lambda _note: None  # the orb's pill
         self.on_card: Callable[[dict], None] = lambda _card: None  # answer cards (set when there are windows)
+        self.on_mood: Callable[[str], None] = lambda _mood: None  # the orb's ambient mood
+        # Your requests come before background work: a scheduled job waits for this lock, and ORION
+        # doesn't speak up on its own while you're in a conversation (or just were).
+        self.turn_lock = threading.RLock()
+        self.in_turn = False
+        self.last_active = -1e9
+        self.proactive = None  # set below (Phase 5b)
         self.gatekeeper = Gatekeeper(
             self.registry, self.audit, internet_allowed=lambda: self.internet or self._internet_once
         )
@@ -262,6 +272,11 @@ class OrionApp:
             self.memory = self._start_memory()
         if self.memory is not None:
             self.conv.memory_for = self._memories_for
+        # Speaking up on its own (Phase 5b): only when ORION built its own tools, like memory.
+        if registry is None and cfg.proactive.enabled:
+            from orion.proactive import Proactive
+
+            self.proactive = Proactive(self, cfg.proactive)
         for name in ("mail", "calendar", "memory"):
             service = self.registry.services.get(name)
             if service is not None:
@@ -281,6 +296,8 @@ class OrionApp:
         self._google_notice()
         if self.reminders is not None:
             self.reminders.start()  # also mentions any that came due while ORION was off
+        if self.proactive is not None:
+            self.proactive.start()
 
     def _google_notice(self) -> None:
         """At start: say so if the Google login is missing, has ended or ends soon."""
@@ -310,11 +327,27 @@ class OrionApp:
 
     def _reminder_due(self, reminder, missed: bool) -> None:
         self.audit.record("reminder_due", kind=reminder.kind, missed=missed)
+        if reminder.kind == "job":
+            if self.proactive is not None:
+                self.proactive.run_job(reminder.text, missed=missed)
+            else:
+                self.say(f"Sir, a scheduled check couldn't run because proactive features are off: {reminder.text}.")
+            return
         self.on_note("reminder" if reminder.kind == "reminder" else "timer done")
-        self.say(announcement(reminder, missed))
+        text = announcement(reminder, missed)
+        busy = self.proactive.timing.busy() if self.proactive is not None else ""
+        if busy and not missed:  # in a call or a game: you set it, so it still shows, but silently
+            from orion.cards import make_card
+
+            print(f"\n  [{NAME}] {text} (on screen only: {busy})")
+            self.on_card(make_card("text", "Reminder" if reminder.kind == "reminder" else "Timer", lines=[text]))
+            return
+        self.say(text)
 
     def shutdown(self) -> None:
         self.watchdog.stop()
+        if self.proactive is not None:
+            self.proactive.stop()
         if self.reminders is not None:
             self.reminders.stop()
         self.audit.record("stop")
@@ -344,6 +377,19 @@ class OrionApp:
         can chat and ask questions, but the gatekeeper refuses their actions, and they can't let
         ORION go online.
         """
+        with self.turn_lock:
+            self.in_turn = True
+            try:
+                return self._ask(text, turn_ended_at, cancelled, speak, verified)
+            finally:
+                self.in_turn = False
+                self.last_active = time.monotonic()
+
+    def user_active(self) -> None:
+        """You pressed the talk key (or typed): ORION won't speak up on its own for a little while."""
+        self.last_active = time.monotonic()
+
+    def _ask(self, text, turn_ended_at, cancelled, speak, verified) -> tuple[str, Timing] | None:
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         self.tools.speaker_verified = verified
         self.tools.new_turn()
@@ -372,8 +418,15 @@ class OrionApp:
                 finally:
                     self._internet_once = False
             # Anything else: a new request, and the question is dropped.
+        if self.proactive is not None and verified:  # the briefing holds your mail and calendar: yours only
+            briefing = self.proactive.briefing_for(text)
+            if briefing is not None:
+                spoken, card = briefing
+                self.on_card(card)
+                return self._quick_reply(text, spoken, start, speak, "briefing", remember=True)
         quick = self.try_fast_path(text, turn_ended_at, speak)
         if quick is not None:
+            self._after_request(verified)
             return quick
         asked = self._with_area(text)
         self.tools.read_content = asked != text  # text from a dragged box came from the screen
@@ -381,7 +434,16 @@ class OrionApp:
         forgot = any(name == "forget" for name, _args, _result in (self.conv.last_trace or Trace("")).tool_calls)
         if result is not None and not cancelled() and not forgot:  # "forgotten: ..." must not be kept either
             self._log_turn(text, result[0], from_content=self.tools.read_content)
+        if result is not None:
+            self._after_request(verified)
         return result
+
+    def _after_request(self, verified: bool) -> None:
+        if self.proactive is not None and verified:
+            try:
+                self.proactive.after_request()  # first request of the day: the briefing follows
+            except Exception as exc:  # the briefing is an extra
+                print(f"\n  [briefing: {exc}]")
 
     # -- memory ---------------------------------------------------------------------
 
@@ -601,6 +663,13 @@ class OrionApp:
         if self.memory is not None:
             facts, turns = self.memory.store.counts()
             lines.append(f"Memory:            {facts} things, {turns} past requests")
+        if self.proactive is not None:
+            pro = self.cfg.proactive
+            waiting = len(self.proactive.autonomy.waiting)
+            lines.append(
+                f"Speaking up:       on, quiet hours {pro.quiet_hours or 'none'}"
+                + (f", {waiting} waiting" if waiting else "")
+            )
         google = self.registry.services.get("google")
         if google is not None:
             lines.append(f"Mail and calendar: {google.status()}")

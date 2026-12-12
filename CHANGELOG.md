@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.14.0 — Phase 5b: speaking up at the right moment
+
+- **Daily briefing:** your first conversation of the day (from 4 am), "good morning", "brief me" or Ctrl+Alt+G: the day's calendar, urgent emails and reminders, plus weather and air quality (India AQI, with US and EU) when you set a city. Built from the data without the AI, so it's instant; a part that isn't connected says so. Only for your own voice.
+- **Background cores:** a meeting in 10 minutes, a new urgent email (or one from a sender you watch for), a break after 3 hours at the PC, a low battery. Gmail and Google Calendar are only checked while the internet switch is on; suspicious emails are never mentioned.
+- **Good timing:** nothing is said during a full-screen app, while another app uses the microphone (Meet, Zoom), in Quiet mode, during quiet hours or while you're talking to ORION. Alerts wait and are said together; urgent ones get a silent card. Reminders during a call or a game appear as a card instead of being spoken.
+- **Scheduled checks:** "every weekday at 8, check my urgent emails" runs on its own and tells you the answer. A check can only look things up: the gatekeeper refuses every action and every request to go online. Your own requests always go first.
+- **Orb mood:** the idle colour shifts with the time of day (and in the rain); "confirm?" amber and error red never change.
+- 3 new eval cases (54 in all).
+
 ## 0.13.0 — Phase 5a: memory
 
 - **ORION remembers you across restarts:** "remember that I prefer tea", or something lasting said in passing ("my best friend's name is Kabir"). Your preferences and the memories that fit the question go along with each request. "What do you know about me?" lists them all, on a card too.

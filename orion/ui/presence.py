@@ -54,6 +54,7 @@ class Presence:
         self._lock = threading.Lock()
         self._mode = Look.IDLE
         self.low_power = False  # on battery: the orb draws fewer frames
+        self.mood = ""  # ambient mood: "day", "evening", "night" or "rain" (tints the idle colour)
         self._error_at = -1e9
         self._spoke_at = -1e9
         self._note = ""

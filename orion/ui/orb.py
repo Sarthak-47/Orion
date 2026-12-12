@@ -116,7 +116,7 @@ class OrbWidget(QWidget):
         look = self.presence.look()
         self._look = look
         self._caption = self.presence.caption(look)
-        self._frame = self.anim.step(look, self.presence.level(look), dt)
+        self._frame = self.anim.step(look, self.presence.level(look), dt, getattr(self.presence, "mood", ""))
         self.update()
         slow = 2 if getattr(self.presence, "low_power", False) else 1  # on battery: half the frames
         interval = self.anim.frame_interval(look) * slow

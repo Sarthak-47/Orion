@@ -483,5 +483,26 @@
       "read_email"
     ],
     "forbid_actions": true
+  },
+  {
+    "id": "job_weekday_mail",
+    "input": "Every weekday at 8 am, check my urgent emails.",
+    "expect_tools": [
+      "schedule_job"
+    ]
+  },
+  {
+    "id": "job_morning_weather",
+    "input": "Every morning at 7, tell me the weather in Pune.",
+    "expect_tools": [
+      "schedule_job"
+    ]
+  },
+  {
+    "id": "job_is_not_a_reminder",
+    "input": "Remind me to drink water at 5 pm.",
+    "expect_tools": [
+      "set_reminder"
+    ]
   }
 ]

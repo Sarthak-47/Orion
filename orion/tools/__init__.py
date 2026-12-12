@@ -124,6 +124,19 @@ def build_registry(
             "repeat": "Optional: 'every day', 'weekdays', 'weekends', 'weekly' or 'every 2 hours'. Empty for once.",
         },
     )(reminders.set_reminder)
+    registry.tool(
+        Tier.LOCAL,
+        name="schedule_job",
+        activity="scheduling a check",
+        # Words from an email or a file can't become a job without asking.
+        sensitive_args=frozenset({"request"}),
+        param_docs={
+            "request": "What to check, in the user's words, e.g. 'check my urgent emails'.",
+            "at_time": "A clock time like '8:00' or '8 am'.",
+            "repeat": "Optional: 'every day', 'weekdays', 'weekends', 'weekly' or 'every 2 hours'. Empty for once.",
+            "minutes_from_now": "Or: how many minutes from now. 0 if using at_time.",
+        },
+    )(reminders.schedule_job)
     registry.tool(Tier.READ, name="list_reminders", activity="checking reminders")(reminders.list_reminders)
     registry.tool(
         Tier.LOCAL,

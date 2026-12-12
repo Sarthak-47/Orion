@@ -57,6 +57,18 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "Use set_reminder, set_timer, list_reminders or cancel_reminder for this.",
     ),
     (
+        re.compile(
+            r"\b(every (day|morning|evening|night|weekday|week|monday|tuesday|wednesday|thursday|friday|saturday"
+            r"|sunday|\d+ (hours?|minutes?))|each (day|morning)|daily|on weekdays)\b.{0,60}"
+            r"\b(check|tell|look|see|summari[sz]e|sum up|give)\b"
+            r"|\b(check|tell|look|summari[sz]e|sum up|give)\b.{0,60}"
+            r"\b(every (day|morning|evening|weekday|week)|daily|on weekdays)\b"
+            r"|\bschedul(e|ed) (a |the )?(check|job)",
+            re.IGNORECASE,
+        ),
+        "A request to run later on its own: call schedule_job with the user's request, the time and the repeat.",
+    ),
+    (
         re.compile(r"\b(open|launch|close|switch to)\b", re.IGNORECASE),
         "If this is about an app, use open_app, close_app or switch_to_app.",
     ),
@@ -166,7 +178,7 @@ PROMISE = re.compile(
 
 _TOOL_NAMES = re.compile(
     r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen|set_reminder|set_timer"
-    r"|list_reminders|cancel_reminder|open_app|close_app|switch_to_app|play_pause|next_track|previous_track"
+    r"|list_reminders|cancel_reminder|schedule_job|open_app|close_app|switch_to_app|play_pause|next_track|previous_track"
     r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document"
     r"|volume_status|volume_up|volume_down|set_volume|mute|unmute"
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"

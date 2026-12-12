@@ -19,7 +19,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 4b: your real Gmail and Google Calendar, read-only.** Sign in once with your own free Google Cloud project (see "Connect your Gmail" below); the login is kept encrypted on your PC.
 - ✅ **Phase 4c: drafts, tentative events, answer cards.** "Reply to Priya saying 3 pm works" saves a draft in Gmail (never sent); "add gym to my calendar tomorrow at 6" adds a tentative event on your own calendar (no one invited). Inbox lists, your day and saved drafts also appear as small cards in the top-right corner.
 - ✅ **Phase 5a: memory.** "Remember that I prefer tea", "what do you know about me?", "forget that", "what did we say about my exam?". Kept in one file on your PC; nothing in an email, a file or on the screen can plant a memory.
-- Next: **Phase 5b**, the daily briefing and speaking up at the right moment.
+- ✅ **Phase 5b: speaking up at the right moment.** A briefing on your first conversation of the day (or "good morning", "brief me", Ctrl+Alt+G), built from your calendar, mail and reminders without the AI; "meeting in 10 minutes", new urgent mail, break and battery nudges; scheduled checks ("every weekday at 8, check my urgent emails"). Quiet during full-screen apps, calls and your quiet hours. The orb's colour follows the time of day.
+- Next: **Phase 5c**, the Desk dashboard, richer cards and the memory viewer.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -55,7 +56,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -82,6 +83,16 @@ ORION keeps what you tell it about yourself in `data/memory/memory.db`: on this 
 - **Forgetting:** "forget that" or "forget my exam" also removes the past conversations that said it, and cleans the backups.
 - **Backups:** one copy a day, the last 7, in `data/memory/backups`. The file isn't encrypted: anyone who can use your Windows account can read it.
 - Turn it off with `enabled = false` under `[memory]`, or only the conversation log with `save_conversations = false`.
+
+## Speaking up on its own
+
+ORION tells you things without being asked, but never acts by itself. Settings are under `[proactive]` in `config/orion.toml`.
+
+- **Briefing:** on your first conversation of the day (the day turns over at 4 am), or when you say "good morning" / "brief me". Your calendar, urgent emails and today's reminders, read from the data, not made up by the AI. Set `city` for weather and air quality (India's AQI, with US and EU); that is only fetched while the internet switch is on.
+- **Alerts:** a meeting in 10 minutes, a new urgent email or one from a sender in `watch_senders`, a break after 3 hours at the PC, a low battery. Gmail and Google Calendar are only checked while the internet switch is on.
+- **Scheduled checks:** "every weekday at 8, check my urgent emails". A check only looks things up and tells you what it found: it can't open, type, draft or go online on its own. List or cancel them like reminders.
+- **Good timing:** nothing is said while a full-screen app is in front (a game, a film), while another app uses the microphone (Meet, Zoom, Discord), in Quiet mode, during `quiet_hours` (23:00 to 07:00 by default) or while you're talking to ORION. Alerts wait and are said together afterwards; urgent ones (a meeting starting now) appear on a silent card. A reminder you set still shows, as a card, during a call or a game.
+- **Mood:** the orb's colour shifts gently with the time of day: violet in the evening, warmer at night, deeper blue in the rain (with a city set).
 
 ## Connect your Gmail
 

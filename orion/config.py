@@ -57,6 +57,7 @@ class InputConfig:
     debug_hotkey: str = "ctrl+alt+f12"
     toggle_hotkey: str = "ctrl+alt+b"  # show or hide the orb
     area_hotkey: str = "ctrl+alt+p"  # drag a box on screen and ask about it
+    briefing_hotkey: str = "ctrl+alt+g"  # your daily briefing, any time
 
 
 @dataclass
@@ -88,6 +89,20 @@ class MemoryConfig:
 
 
 @dataclass
+class ProactiveConfig:
+    # ORION speaking up on its own: the daily briefing, meeting alerts, new urgent emails, breaks,
+    # a low battery and scheduled checks. It only tells you; it never acts by itself.
+    enabled: bool = True
+    briefing: bool = True  # on the first conversation of the day, and on "good morning" / "brief me"
+    city: str = ""  # for weather and air quality in the briefing and the orb's mood; empty: left out
+    quiet_hours: str = "23:00-07:00"  # nothing is said then (urgent things get a silent card); "" for none
+    meeting_alert_minutes: int = 10  # 0: no meeting alerts
+    break_after_hours: float = 3.0  # "you've been at it for 3 hours"; 0: never
+    watch_senders: list[str] = field(default_factory=list)  # always mention new mail from these names/addresses
+    mood: bool = True  # the orb's colour shifts gently with the time of day (and rain, with a city set)
+
+
+@dataclass
 class PowerConfig:
     # On battery: speech recognition on the CPU (small model) and a slower orb, to save power.
     battery_saver: bool = True
@@ -116,6 +131,7 @@ class Config:
     power: PowerConfig = field(default_factory=PowerConfig)
     voice: VoiceIdConfig = field(default_factory=VoiceIdConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
+    proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

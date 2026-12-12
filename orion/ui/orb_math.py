@@ -57,6 +57,21 @@ _STYLE = {
 }
 
 
+# Ambient mood: a gentle tint of the ice blue, only while idle, listening or speaking.
+_MOODS = {
+    "evening": ((150.0, 150.0, 220.0), 0.22),  # a touch of violet
+    "night": ((215.0, 160.0, 120.0), 0.30),  # a warmer glow
+    "rain": ((50.0, 115.0, 235.0), 0.35),  # cooler, deeper blue
+}
+
+
+def mood_color(color: tuple[float, float, float], mood: str) -> tuple[float, float, float]:
+    tint = _MOODS.get(mood)
+    if tint is None or color != ICE:  # amber (confirm) and red (error) are never tinted
+        return color
+    return _mix(color, tint[0], tint[1])
+
+
 def _approach(current: float, target: float, rate: float, dt: float) -> float:
     return current + (target - current) * (1.0 - math.exp(-rate * dt))
 
@@ -90,11 +105,12 @@ class OrbAnimator:
             return 1 / 24
         return 1 / 40
 
-    def step(self, look: Look, level: float, dt: float) -> Frame:
+    def step(self, look: Look, level: float, dt: float, mood: str = "") -> Frame:
         dt = max(0.0, min(dt, 0.1))
         self.t += dt
         t = self.t
         spin, color = _STYLE[look]
+        color = mood_color(color, mood)
         self.speed = _approach(self.speed, spin, 3.0, dt)
         self.angle = (self.angle + self.speed * dt) % (2 * math.pi)
         # Loudness rises fast and falls slower, like a VU meter.

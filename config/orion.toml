@@ -58,6 +58,8 @@ debug_hotkey = "ctrl+alt+f12"
 toggle_hotkey = "ctrl+alt+b"
 # Drag a box on screen, then ask about what's inside it.
 area_hotkey = "ctrl+alt+p"
+# Your daily briefing, any time.
+briefing_hotkey = "ctrl+alt+g"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.
@@ -114,3 +116,22 @@ enabled = true
 # the screen are kept without their text.
 save_conversations = true
 keep_days = 90
+
+[proactive]
+# ORION speaking up on its own. It only tells you things; it never acts by itself.
+# Stays quiet during a full-screen app (game, film), while another app uses the mic (Meet, Zoom),
+# in Quiet mode and during quiet hours; urgent things (a meeting starting now) get a silent card.
+enabled = true
+# The briefing: on your first conversation of the day (the day turns over at 4 am), on "good morning"
+# or "brief me". Built from your calendar, mail and reminders without the AI, so it is instant.
+briefing = true
+# For weather and air quality (India AQI, with US and EU) in the briefing. Empty: left out. Sent to
+# Open-Meteo only while the internet switch is on.
+city = ""
+quiet_hours = "23:00-07:00"
+meeting_alert_minutes = 10
+break_after_hours = 3.0
+# Always mention new mail from these, e.g. ["Prof. Sharma", "recruiter@company.com"].
+watch_senders = []
+# The orb's colour shifts gently with the time of day (and in the rain, with a city set).
+mood = true

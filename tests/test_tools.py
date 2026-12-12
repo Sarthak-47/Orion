@@ -235,6 +235,7 @@ def test_schemas_list_every_usable_tool_with_parameters(gate):
         "set_timer",
         "set_reminder",
         "list_reminders",
+        "schedule_job",
         "cancel_reminder",
         "type_text",
         "open_website",

@@ -49,6 +49,8 @@ def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str
         getattr(capsule, msg[1])(msg[2])  # new_turn / add_reply / set_activity
     elif kind == "lp":
         presence.low_power = bool(msg[1])
+    elif kind == "mood":
+        presence.mood = str(msg[1])
     elif kind == "st":
         state.status, state.states = msg[1], dict(msg[2])
     elif kind == "tr":

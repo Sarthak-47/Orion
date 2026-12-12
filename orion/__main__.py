@@ -184,6 +184,8 @@ def voice_loop(
 
     app.tools.on_activity = activity
     app.on_note = activity  # internet on/off, "may I go online?", reminders
+    if presence is not None and hasattr(presence, "mood"):
+        app.on_mood = lambda mood: setattr(presence, "mood", mood)  # the orb's ambient colour
     printing = app.conv.on_text
     app.conv.on_text = lambda chunk: (printing(chunk), capsule.add_reply(chunk))
     show.set(Look.THINKING)
@@ -256,6 +258,7 @@ def voice_loop(
         hotkeys[parse_hotkey(cfg.input.area_hotkey)] = ui.open_area_picker
     screen_key = parse_hotkey(cfg.input.screen_hotkey)
     hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
+    hotkeys[parse_hotkey(cfg.input.briefing_hotkey)] = lambda: events.put(("typed", "brief me"))
     hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
@@ -265,6 +268,7 @@ def voice_loop(
         if key in talk_keys and not held.is_set():
             if app.quiet:
                 return
+            app.user_active()  # ORION doesn't speak up on its own while you talk
             held.set()
             interrupt.set()
             speaker.stop()  # you started talking: ORION stops and never hears itself

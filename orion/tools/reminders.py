@@ -28,7 +28,7 @@ class Reminder:
     id: int
     text: str
     due: float  # epoch seconds
-    kind: str = "reminder"  # or "timer"
+    kind: str = "reminder"  # or "timer", or "job" (a request ORION runs on its own then)
     repeat: str = ""  # "", "daily", "weekdays", "weekends", "weekly", or "every:<minutes>"
 
     def when(self, now: float) -> str:
@@ -167,6 +167,19 @@ class Reminders:
         ('every day', 'weekdays', 'weekends', 'weekly', 'every 2 hours')."""
         if not what.strip():
             return "What should the reminder say? Ask the user."
+        return self._schedule(what, at_time, minutes_from_now, repeat, "reminder")
+
+    def schedule_job(self, request: str, at_time: str = "", repeat: str = "", minutes_from_now: float = 0) -> str:
+        """Run a request later on its own and tell the user what it found, e.g. 'check my urgent emails'
+        every weekday at 8. A job only looks things up (mail, calendar, weather, reminders); it never acts."""
+        if not request.strip():
+            return "What should the job check? Ask the user."
+        done = self._schedule(request, at_time, minutes_from_now, repeat, "job")
+        if not done.startswith("Job"):
+            return done
+        return done + " It only looks things up and tells you; it never acts."
+
+    def _schedule(self, what: str, at_time: str, minutes_from_now: float, repeat: str, kind: str) -> str:
         repeat_code = parse_repeat(repeat)
         if repeat_code is None:
             return (
@@ -190,8 +203,8 @@ class Reminders:
             while (first.weekday() >= 5) == (repeat_code == "weekdays"):
                 first += timedelta(days=1)
             due_ts = first.timestamp()
-        item = self._add(what, due_ts, "reminder", repeat_code)
-        return f"Reminder {item.id} set: {item.text}, {item.when(now)}."
+        item = self._add(what, due_ts, kind, repeat_code)
+        return f"{kind.capitalize()} {item.id} set: {item.text}, {item.when(now)}."
 
     def list_reminders(self) -> str:
         """List the reminders and timers that are still waiting."""
@@ -215,6 +228,13 @@ class Reminders:
         if not gone:
             return f"No reminder matches {which!r}."
         return "Cancelled: " + ", ".join(f"{r.text} ({r.kind})" for r in gone) + "."
+
+    def upcoming(self, until: float, kind: str = "") -> list[Reminder]:
+        """What is due from now until `until` (epoch seconds), soonest first; optionally of one kind."""
+        now = self.clock()
+        with self._lock:
+            items = [r for r in self._items if now <= r.due <= until and (not kind or r.kind == kind)]
+        return sorted(items, key=lambda r: r.due)
 
     # -- running ---------------------------------------------------------------------
 

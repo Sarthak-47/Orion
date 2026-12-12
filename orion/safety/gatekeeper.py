@@ -29,6 +29,7 @@ from orion.safety.tools import Tool, ToolRegistry
 # Refusal reason when a request came from a voice that isn't the enrolled owner's.
 NOT_YOUR_VOICE = "Not the owner's voice"
 AFTER_EMAIL = "Not done after reading email or the calendar"
+BACKGROUND = "Not done by a scheduled job"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,8 @@ class ActionRequest:
     speaker_verified: bool = True
     # An email (content written by strangers) was read earlier in this same request.
     after_stranger_content: bool = False
+    # A scheduled job running on its own: it may only look things up, never act or ask to go online.
+    background: bool = False
 
 
 class Status(StrEnum):
@@ -124,6 +127,10 @@ class Gatekeeper:
             return Verdict.block(f"{tool.name} is something ORION never does; please do it yourself.")
         if tool.needs_enabling and tool.name not in self.enabled_abilities:
             return Verdict.block(f"{tool.name} is switched off. Turn it on in settings first.")
+        if request.background and tool.tier >= Tier.LOCAL:
+            return Verdict.block(f"{BACKGROUND}: a scheduled job only looks things up and tells you; it never acts.")
+        if request.background and tool.needs_internet and not self.internet_allowed():
+            return Verdict.block(f"{BACKGROUND}: the internet is off, and a scheduled job never asks to go online.")
         if tool.tier >= Tier.LOCAL and not request.speaker_verified:
             return Verdict.block(f"{NOT_YOUR_VOICE}: only the owner's voice can make ORION do that.")
         if tool.owner_only and not request.speaker_verified:

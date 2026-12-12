@@ -17,7 +17,7 @@ GROUPS: dict[str, list[str]] = {
     "pc": ["pc_status"],
     "apps": ["running_apps", "open_app", "close_app", "switch_to_app"],
     "media": ["play_pause", "next_track", "previous_track"],
-    "reminders": ["set_reminder", "set_timer", "list_reminders", "cancel_reminder"],
+    "reminders": ["set_reminder", "set_timer", "list_reminders", "cancel_reminder", "schedule_job"],
     "typing": ["type_text", "open_app", "switch_to_app"],
     "web": ["open_website", "search"],
     "routines": ["save_routine", "run_routine", "list_routines", "delete_routine"],
@@ -92,6 +92,8 @@ EXAMPLES: dict[str, list[str]] = {
         "cancel my reminder",
         "wake me up in 20 minutes",
         "remind me in an hour to drink water",
+        "every weekday at 8 check my urgent emails",
+        "every morning at 7 tell me the weather in Pune",
     ],
     "maths": [
         "what is 18 percent of 2450",

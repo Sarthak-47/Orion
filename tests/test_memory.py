@@ -428,6 +428,7 @@ def test_orion_starts_its_own_memory(monkeypatch, tmp_path):
     monkeypatch.setattr(memory_package, "MemoryStore", lambda **kw: MemoryStore(tmp_path / "mem", **kw))
     cfg = Config()
     cfg.tools.fast_path = False
+    cfg.proactive.enabled = False  # its own tests: never the real data folder
     app = app_module.OrionApp(cfg)
     assert app.registry.get("remember") is not None and "Memory:" in app.status_text()
     app.ask("hello")

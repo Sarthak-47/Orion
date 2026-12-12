@@ -47,6 +47,7 @@ class RemotePresence:
     def __init__(self, send: Callable[[tuple], None]) -> None:
         self._send = send
         self._low_power = False
+        self._mood = ""
 
     def set(self, mode) -> None:
         self._send(("p", "set", str(getattr(mode, "value", mode))))
@@ -60,6 +61,15 @@ class RemotePresence:
     @property
     def low_power(self) -> bool:
         return self._low_power
+
+    @property
+    def mood(self) -> str:
+        return self._mood
+
+    @mood.setter
+    def mood(self, mood: str) -> None:
+        self._mood = str(mood)
+        self._send(("mood", self._mood))
 
     @low_power.setter
     def low_power(self, on: bool) -> None:
