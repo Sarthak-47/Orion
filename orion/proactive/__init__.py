@@ -8,12 +8,12 @@ import json
 import re
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from orion.paths import DATA
 from orion.proactive.autonomy import Autonomy
-from orion.proactive.briefing import DayData, asks_for_briefing, build, end_of_day, is_greeting
+from orion.proactive.briefing import DayData, asks_for_briefing, build, is_greeting
 from orion.proactive.cores import BatteryCore, BreakCore, CalendarCore, Core, InboxCore, Notice
 from orion.proactive.outdoor import Outdoor, OutdoorService
 from orion.proactive.timing import GoodTiming, day_of, idle_seconds
@@ -44,6 +44,50 @@ def mood_for(now: datetime, raining: bool = False) -> str:
     if 17 <= now.hour < 21:
         return "evening"
     return "night"
+
+
+def gather_day(app, now: datetime, city: str = "", outdoor=lambda: None) -> DayData:
+    """Today's real data for the briefing and the Desk; a note says why a part is missing."""
+    day = DayData(now=now)
+    if not city:
+        day.outdoor_note = "set a city under [proactive] in config/orion.toml"
+    elif not app.internet:
+        day.outdoor_note = "the internet is off"
+    else:
+        day.outdoor = outdoor()
+        if day.outdoor is None:
+            day.outdoor_note = "couldn't reach the weather service"
+    services = app.registry.services
+    calendar, mail = services.get("calendar"), services.get("mail")
+    may_read = "google" not in services or app.internet  # Google is only read while the internet is on
+    # The calendar day (to midnight): at 2 am, what matters is the day ahead, not the hours left before 4.
+    until = datetime.combine(now.date() + timedelta(days=1), datetime.min.time())
+    if calendar is None:
+        day.events_note = "not connected"
+    elif not may_read:
+        day.events_note = "the internet is off"
+    else:
+        try:
+            day.events = calendar.source.events(now.replace(hour=0, minute=0, second=0, microsecond=0), until)
+        except Exception as exc:
+            day.events_note = f"couldn't be read ({str(exc)[:80]})"
+    if mail is None:
+        day.mail_note = "not connected"
+    elif not may_read:
+        day.mail_note = "the internet is off"
+    else:
+        from orion.mail.service import is_suspicious, is_urgent
+
+        try:
+            day.urgent = [m for m in mail.source.messages() if m.unread and is_urgent(m) and not is_suspicious(m)]
+        except Exception as exc:
+            day.mail_note = f"couldn't be read ({str(exc)[:80]})"
+    reminders = getattr(app, "reminders", None)
+    if reminders is not None:
+        day.reminders = [
+            (datetime.fromtimestamp(r.due), r.text) for r in reminders.upcoming(until.timestamp(), kind="reminder")
+        ]
+    return day
 
 
 def _battery():
@@ -86,6 +130,7 @@ class Proactive:
         self._stop = threading.Event()
         self._mood = ""
         self._mood_at = -1e18
+        self._diary_at = -1e18
         self._lock = threading.Lock()
 
     # -- state ------------------------------------------------------------------------
@@ -133,45 +178,7 @@ class Proactive:
         return "google" not in self.app.registry.services or self.app.internet
 
     def gather(self) -> DayData:
-        now = self.clock()
-        day = DayData(now=now)
-        if not self.cfg.city:
-            day.outdoor_note = "set a city under [proactive] in config/orion.toml"
-        elif not self.app.internet:
-            day.outdoor_note = "the internet is off"
-        else:
-            day.outdoor = self.outdoor()
-            if day.outdoor is None:
-                day.outdoor_note = "couldn't reach the weather service"
-        services = self.app.registry.services
-        calendar, mail = services.get("calendar"), services.get("mail")
-        until = end_of_day(now)
-        if calendar is None:
-            day.events_note = "not connected"
-        elif not self._may_read_google():
-            day.events_note = "the internet is off"
-        else:
-            try:
-                day.events = calendar.source.events(now.replace(hour=0, minute=0, second=0, microsecond=0), until)
-            except Exception as exc:
-                day.events_note = f"couldn't be read ({str(exc)[:80]})"
-        if mail is None:
-            day.mail_note = "not connected"
-        elif not self._may_read_google():
-            day.mail_note = "the internet is off"
-        else:
-            from orion.mail.service import is_suspicious, is_urgent
-
-            try:
-                day.urgent = [m for m in mail.source.messages() if m.unread and is_urgent(m) and not is_suspicious(m)]
-            except Exception as exc:
-                day.mail_note = f"couldn't be read ({str(exc)[:80]})"
-        reminders = self.app.reminders
-        if reminders is not None:
-            day.reminders = [
-                (datetime.fromtimestamp(r.due), r.text) for r in reminders.upcoming(until.timestamp(), kind="reminder")
-            ]
-        return day
+        return gather_day(self.app, self.clock(), self.cfg.city, self.outdoor)
 
     def outdoor(self) -> Outdoor | None:
         """Weather and air quality for your city (cached for 30 minutes); None if not set, offline or unreachable."""
@@ -226,6 +233,10 @@ class Proactive:
                 print(f"\n  [{core.name} core: {exc}]")
         if not self._talking():  # your conversation first, always
             self.autonomy.tick()
+        idle = time.monotonic() - self.app.last_active
+        if getattr(self.app, "memory", None) is not None and now - self._diary_at >= 600 and idle >= 600:
+            self._diary_at = now  # yesterday's diary page, while nobody needs the brain
+            threading.Thread(target=self.write_diary, daemon=True, name="diary").start()
         if self.cfg.mood and now - self._mood_at >= 600:
             self._mood_at = now
             outdoor = self.outdoor() if self.cfg.city else None
@@ -246,6 +257,33 @@ class Proactive:
 
     def stop(self) -> None:
         self._stop.set()
+
+    # -- the diary ------------------------------------------------------------------------------
+
+    def write_diary(self) -> str | None:
+        """Write the newest missing diary page (the brain, with no tools, only for busy days)."""
+        from orion.memory.diary import DIARY_PROMPT, Diary
+        from orion.speech_text import strip_thinking
+
+        app = self.app
+
+        def summarize(requests: list[str]) -> str:
+            messages = [
+                {"role": "system", "content": DIARY_PROMPT},
+                {"role": "user", "content": "\n".join(f"- {r}" for r in requests)},
+            ]
+            with app.turn_lock:  # your requests first
+                parts = [p for p in app.brain.stream_reply(messages, tools=None) if isinstance(p, str)]
+            return strip_thinking("".join(parts)).strip()
+
+        try:
+            day = Diary(app.memory.store, summarize).write_next()
+        except Exception as exc:
+            print(f"\n  [diary: {exc}]")
+            return None
+        if day:
+            app.audit.record("diary_page", day=day)
+        return day
 
     # -- scheduled jobs ---------------------------------------------------------------------
 

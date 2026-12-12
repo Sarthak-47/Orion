@@ -55,6 +55,10 @@ def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str
         state.status, state.states = msg[1], dict(msg[2])
     elif kind == "tr":
         state.trace = msg[1]
+    elif kind in ("desk", "memview"):
+        show = commands.get("show_desk" if kind == "desk" else "show_memory")
+        if show is not None:
+            show(msg[1])
     elif kind == "card":
         show = commands.get("show_card")
         if show is not None:
@@ -95,6 +99,8 @@ def run_windows(conn, cfg) -> None:
         show_debug=lambda: holder["ui"].toggle_debug(),
         open_output=lambda: send(("tray", "open_output")),
         google_sign_in=lambda: send(("tray", "google_sign_in")),
+        open_desk=lambda: send(("tray", "open_desk")),
+        open_memory=lambda: send(("tray", "open_memory")),
         clear_cards=lambda: holder["ui"].clear_cards(),
         quit=lambda: send(("tray", "quit")),
         states={
@@ -111,6 +117,7 @@ def run_windows(conn, cfg) -> None:
         latest_trace=lambda: state.trace,
         tray=tray,
         on_area=lambda text: send(("area", text)),
+        on_ui=lambda *args: send(("ui", *args)),
     )
     holder["ui"] = ui
     commands = {
@@ -121,6 +128,8 @@ def run_windows(conn, cfg) -> None:
         "open_area": ui.open_area_picker,
         "show_card": ui.show_card,
         "clear_cards": ui.clear_cards,
+        "show_desk": ui.show_desk,
+        "show_memory": ui.show_memory,
     }
 
     def listen() -> None:

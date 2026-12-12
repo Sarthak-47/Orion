@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 — Phase 5c: the Desk, richer cards, memory viewer, skills
+
+- **The Desk** (Ctrl+Alt+D, the tray, "open the desk"): today's timeline, urgent mail, the next 24 hours, weather and air, the PC and memory as cards in columns, refreshed every minute. Built from real data without the AI; a part that isn't connected says so. Yours only.
+- **Charts and timelines on cards**, still checked data drawn by ORION's own code. A day on the calendar is now a timeline (what's over dimmed, what's on now marked).
+- **Instant cards:** "show me my calendar", "show my inbox", "open the desk", "open my memory" need no AI call.
+- **Memory viewer** (Ctrl+Alt+M): search, edit or forget any memory (edits follow the "remember" rules), and a **diary** with one page per day. A busy day's page is a short summary by the AI with no tools, from your own requests only; written once the day is over, while ORION is idle. Forgetting a memory also removes a diary page that mentions it.
+- **Skills:** "save a skill called exam prep: ..." stores your how-to with the tools it may use; "do my exam prep" runs it with only those tools (the gatekeeper refuses any other). Skills can't manage skills or memory, export data or schedule checks, and an email can't create one.
+- The briefing and the Desk now show the whole calendar day; before 4 am they used to miss the day ahead.
+- ORION now knows it can schedule checks, follow skills and open the Desk (the persona said nothing about them).
+- 3 new eval cases (57 in all).
+
 ## 0.14.0 — Phase 5b: speaking up at the right moment
 
 - **Daily briefing:** your first conversation of the day (from 4 am), "good morning", "brief me" or Ctrl+Alt+G: the day's calendar, urgent emails and reminders, plus weather and air quality (India AQI, with US and EU) when you set a city. Built from the data without the AI, so it's instant; a part that isn't connected says so. Only for your own voice.

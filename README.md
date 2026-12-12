@@ -20,7 +20,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 4c: drafts, tentative events, answer cards.** "Reply to Priya saying 3 pm works" saves a draft in Gmail (never sent); "add gym to my calendar tomorrow at 6" adds a tentative event on your own calendar (no one invited). Inbox lists, your day and saved drafts also appear as small cards in the top-right corner.
 - ✅ **Phase 5a: memory.** "Remember that I prefer tea", "what do you know about me?", "forget that", "what did we say about my exam?". Kept in one file on your PC; nothing in an email, a file or on the screen can plant a memory.
 - ✅ **Phase 5b: speaking up at the right moment.** A briefing on your first conversation of the day (or "good morning", "brief me", Ctrl+Alt+G), built from your calendar, mail and reminders without the AI; "meeting in 10 minutes", new urgent mail, break and battery nudges; scheduled checks ("every weekday at 8, check my urgent emails"). Quiet during full-screen apps, calls and your quiet hours. The orb's colour follows the time of day.
-- Next: **Phase 5c**, the Desk dashboard, richer cards and the memory viewer.
+- ✅ **Phase 5c: the Desk, richer cards, memory viewer, skills.** Ctrl+Alt+D or "open the desk": your day, urgent mail, reminders, weather, the PC and memory on one screen; "show me my calendar" opens it as a timeline without the AI; charts and timelines on cards; Ctrl+Alt+M or "open my memory": edit or forget anything, and a diary page per day; skills: "save a skill called exam prep: ..." and "do my exam prep", each skill limited to the tools it declares.
+- Next: **Phase 6**, outward actions with a confirmation card (starting with sending email).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -56,7 +57,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -93,6 +94,13 @@ ORION tells you things without being asked, but never acts by itself. Settings a
 - **Scheduled checks:** "every weekday at 8, check my urgent emails". A check only looks things up and tells you what it found: it can't open, type, draft or go online on its own. List or cancel them like reminders.
 - **Good timing:** nothing is said while a full-screen app is in front (a game, a film), while another app uses the microphone (Meet, Zoom, Discord), in Quiet mode, during `quiet_hours` (23:00 to 07:00 by default) or while you're talking to ORION. Alerts wait and are said together afterwards; urgent ones (a meeting starting now) appear on a silent card. A reminder you set still shows, as a card, during a call or a game.
 - **Mood:** the orb's colour shifts gently with the time of day: violet in the evening, warmer at night, deeper blue in the rain (with a city set).
+
+## The Desk, the memory viewer and skills
+
+- **The Desk** (Ctrl+Alt+D, the tray, or "open the desk"): today's timeline, urgent mail, the next 24 hours of reminders and checks, weather and air quality, the PC's numbers and memory, refreshed every minute while it's open. A part whose source isn't connected says so.
+- **Instant cards:** "show me my calendar" (or "... for tomorrow") and "show my inbox" open their card without the AI.
+- **The memory viewer** (Ctrl+Alt+M, the tray, or "open my memory"): everything ORION remembers, to search, edit or forget (an edit follows the same rules as "remember that ..."). The **Diary** tab has one page per day, written when the day is over and ORION is idle: a short summary for busy days (from your own requests only, by the AI with no tools), a plain list for quiet ones.
+- **Skills:** "save a skill called exam prep: check my urgent emails and tell me which one matters most". ORION picks the tools the skill needs and shows them on a card. "Do my exam prep" then runs it, and only those tools can be used while it runs. Skills are only ever your own (none can be installed, and an email can't create one); they're in `data/skills.json` and in "export everything". "What skills do I have?" / "delete my exam prep skill".
 
 ## Connect your Gmail
 

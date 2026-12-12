@@ -24,6 +24,9 @@ CAN_DO_NOW = [
     "from the Start menu, play/pause/skip whatever music or video is playing, set timers and reminders "
     "(also repeating: every day, weekdays, every 2 hours; ORION says them aloud when due), save and run routines (one phrase runs several commands, e.g. 'study mode'), type text into an app, create PowerPoint, Word and PDF documents (saved in ORION's output folder), open websites, and open search results on "
     "YouTube, Google, Wikipedia, Maps, Amazon or Spotify (the user then picks what to play)",
+    "schedule checks that run later on their own and report back (schedule_job; they only look things up), "
+    "save and follow the user's own skills (how-tos that may use only the tools they declare: save_skill, "
+    "use_skill, list_skills, delete_skill), and open the Desk (the day on one screen) or the memory viewer",
 ]
 # Added to CAN_DO_NOW when mail and calendar are connected (Phase 4).
 MAIL_CAN_DO = (

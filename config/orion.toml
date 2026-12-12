@@ -60,6 +60,9 @@ toggle_hotkey = "ctrl+alt+b"
 area_hotkey = "ctrl+alt+p"
 # Your daily briefing, any time.
 briefing_hotkey = "ctrl+alt+g"
+# The Desk (your day on one screen) and the memory viewer (edit or forget anything; the diary).
+desk_hotkey = "ctrl+alt+d"
+memory_hotkey = "ctrl+alt+m"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.

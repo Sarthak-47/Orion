@@ -58,6 +58,8 @@ class InputConfig:
     toggle_hotkey: str = "ctrl+alt+b"  # show or hide the orb
     area_hotkey: str = "ctrl+alt+p"  # drag a box on screen and ask about it
     briefing_hotkey: str = "ctrl+alt+g"  # your daily briefing, any time
+    desk_hotkey: str = "ctrl+alt+d"  # the Desk: your day on one screen
+    memory_hotkey: str = "ctrl+alt+m"  # the memory viewer and diary
 
 
 @dataclass

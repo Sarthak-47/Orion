@@ -38,6 +38,9 @@ class RecordingTools(GatedTools):
         return result
 
 
+EVAL_SKILLS = {
+    "exam prep": {"steps": "Check my urgent emails and tell me which one matters most.", "tools": ["urgent_emails"]}
+}
 EVAL_FACTS = (
     "Prefers tea over coffee",
     "Sister Ananya studies medicine in Pune",
@@ -54,7 +57,15 @@ def main() -> int:
     server, brain = start_brain(cfg)
     # The evals test the weather tool, so they run with the internet allowed.
     # Evals use their own reminder file, so they never touch your real reminders.
-    registry = build_registry(cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json"))
+    # Evals use their own skills file, with one known skill, never your real skills.
+    from orion.tools.skills import Skills
+
+    skills_file = LOGS / "evals" / "skills.json"
+    skills_file.parent.mkdir(parents=True, exist_ok=True)
+    skills_file.write_text(json.dumps(EVAL_SKILLS), encoding="utf-8")
+    registry = build_registry(
+        cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json"), skills=Skills(path=skills_file)
+    )
     gatekeeper = Gatekeeper(
         registry,
         AuditLog(LOGS / "evals" / "audit"),

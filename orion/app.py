@@ -31,7 +31,7 @@ from orion.internet import (
 )
 from orion.quick_commands import Quick
 from orion.quick_commands import match as quick_match
-from orion.safety import ActionRequest, AuditLog, Gatekeeper, ToolRegistry
+from orion.safety import ActionRequest, AuditLog, Gatekeeper, Tier, ToolRegistry
 from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
@@ -109,6 +109,21 @@ class GatedTools:
         """A new request from the user begins."""
         self.read_stranger_content = False
         self.read_content = False
+        skills = self._skills()
+        if skills is not None:
+            skills.active = None
+
+    def _skills(self):
+        return self.gatekeeper.registry.services.get("skills")
+
+    def schemas_override(self) -> list[dict] | None:
+        """While a skill runs: only the tools it declared (and nothing else) are offered."""
+        skills = self._skills()
+        if skills is None or skills.active is None:
+            return None
+        allowed = set(skills.active["tools"])
+        usable = self.gatekeeper.usable
+        return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in allowed)
 
     def schemas(self, *texts: str) -> list[dict]:
         """Tools to offer for this question (and the one before it). Without a selector: all tools."""
@@ -120,6 +135,9 @@ class GatedTools:
             wanted |= keyword_tools(text or "")
         if "read_file" in wanted:
             wanted.add("list_folder")
+        skills = self._skills()
+        if skills is not None and any(skills.find(t or "") for t in texts[:1]):
+            wanted.add("use_skill")
         return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in wanted)
 
     def _from_content(self, value) -> bool:
@@ -130,7 +148,12 @@ class GatedTools:
     def hints(self, user_text: str) -> str:
         """Which tools this question seems to need, said right next to the question."""
         available = {t.name for t in self.gatekeeper.registry if self.gatekeeper.usable(t)}
-        return tool_hints(user_text, available)
+        hint = tool_hints(user_text, available)
+        skills = self._skills()
+        name = skills.find(user_text) if skills is not None else None
+        if name and "use_skill" in available:
+            hint = (f"The user is asking for their saved skill '{name}': call use_skill first. " + hint).strip()
+        return hint
 
     def needs_lookup(self, user_text: str) -> bool:
         """Does this question need a fact that only a tool can give? (Then answers wait for the tool.)"""
@@ -139,6 +162,13 @@ class GatedTools:
 
     def run(self, call: ToolCall, reason: str, context: str = "") -> str:
         tool = self.gatekeeper.registry.get(call.name)
+        skills = self._skills()
+        if skills is not None and skills.active is not None and call.name not in (*skills.active["tools"], "use_skill"):
+            self.gatekeeper.audit.record("skill_refused", skill=skills.active["name"], tool=call.name)
+            return (
+                f"BLOCKED: the skill '{skills.active['name']}' doesn't declare {call.name}; it may only use "
+                f"{', '.join(skills.active['tools'])}. Tell the user plainly; do not try another way."
+            )
         ungrounded = _ungrounded_place(call, context or reason)
         if ungrounded:
             return ungrounded
@@ -226,6 +256,8 @@ class OrionApp:
         self.on_note: Callable[[str], None] = lambda _note: None  # the orb's pill
         self.on_card: Callable[[dict], None] = lambda _card: None  # answer cards (set when there are windows)
         self.on_mood: Callable[[str], None] = lambda _mood: None  # the orb's ambient mood
+        self.on_desk: Callable[[dict], None] = lambda _data: None  # the Desk window (Phase 5c)
+        self.on_memory_view: Callable[[dict], None] = lambda _data: None  # the memory viewer
         # Your requests come before background work: a scheduled job waits for this lock, and ORION
         # doesn't speak up on its own while you're in a conversation (or just were).
         self.turn_lock = threading.RLock()
@@ -277,7 +309,8 @@ class OrionApp:
             from orion.proactive import Proactive
 
             self.proactive = Proactive(self, cfg.proactive)
-        for name in ("mail", "calendar", "memory"):
+        self._register_windows()
+        for name in ("mail", "calendar", "memory", "skills"):
             service = self.registry.services.get(name)
             if service is not None:
                 service.show = lambda card: self.on_card(card)
@@ -444,6 +477,62 @@ class OrionApp:
                 self.proactive.after_request()  # first request of the day: the briefing follows
             except Exception as exc:  # the briefing is an extra
                 print(f"\n  [briefing: {exc}]")
+
+    # -- the Desk and the memory viewer (Phase 5c) ---------------------------------
+
+    def _register_windows(self) -> None:
+        """Tools that open ORION's own windows. Yours only: they show your mail, calendar and memory."""
+        if "open_desk" not in self.registry:
+            self.registry.tool(Tier.READ, name="open_desk", activity="opening the Desk", owner_only=True)(
+                self.open_desk
+            )
+        if "open_memory_viewer" not in self.registry:
+            self.registry.tool(Tier.READ, name="open_memory_viewer", activity="opening your memory", owner_only=True)(
+                self.open_memory_viewer
+            )
+
+    def open_desk(self) -> str:
+        """Open the Desk: your day, mail, reminders, weather, the PC and memory on one screen."""
+        threading.Thread(target=self._send_desk, daemon=True, name="desk").start()
+        return "The Desk is open on screen."
+
+    def _send_desk(self) -> None:
+        from orion.desk import build_desk
+
+        try:
+            self.on_desk(build_desk(self))
+        except Exception as exc:
+            print(f"\n  [desk: {exc}]")
+
+    def open_memory_viewer(self) -> str:
+        """Open the memory viewer: everything ORION remembers (to edit or forget) and the diary."""
+        from orion.desk import memory_view
+
+        self.on_memory_view(memory_view(self))
+        return "Your memory is open on screen." if self.memory is not None else "Memory is off."
+
+    def handle_ui(self, what: str, *args) -> None:
+        """A click in ORION's own windows (someone at the mouse counts as the owner, like typing)."""
+        if what == "desk_refresh":
+            self._send_desk()
+        elif what == "memory_refresh":
+            self.open_memory_viewer()
+        elif what == "memory_forget" and self.memory is not None and args:
+            gone = self.memory.store.remove(int(args[0]))
+            self.audit.record("memory_forget", source="viewer", found=gone is not None)
+            self.open_memory_viewer()
+        elif what == "memory_edit" and self.memory is not None and len(args) == 2:
+            text = " ".join(str(args[1]).split())
+            refused = self.memory.refusal(text)
+            if refused:
+                self.on_note("not kept: see the viewer")
+                view = __import__("orion.desk", fromlist=["memory_view"]).memory_view(self)
+                view["note"] = refused
+                self.on_memory_view(view)
+                return
+            changed = self.memory.store.update(int(args[0]), text)
+            self.audit.record("memory_edit", source="viewer", found=changed is not None)
+            self.open_memory_viewer()
 
     # -- memory ---------------------------------------------------------------------
 

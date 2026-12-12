@@ -27,7 +27,7 @@ _INSTRUCTION = re.compile(
 )
 _FORGET_LAST = {"that", "it", "this", "the last one", "last", "that last thing", "what i just said"}
 # Your own files that "export everything" copies (secrets like the Google login and the voiceprint stay out).
-_EXPORT_FILES = ("reminders.json", "routines.json", "settings.toml")
+_EXPORT_FILES = ("reminders.json", "routines.json", "skills.json", "settings.toml")
 
 
 def _no_show(_card: dict) -> None:
@@ -54,12 +54,9 @@ class MemoryTools:
         preference, a name, a routine, a goal. Write it as a short sentence about the user, e.g.
         'Prefers tea over coffee' or 'Sister Ananya studies medicine in Pune'."""
         text = " ".join(str(fact).split())
-        if len(text) < 3:
-            return "Say what to remember."
-        if self.masker.mask(text) != text:
-            return "That has a phone, card, OTP or ID number in it. ORION never keeps those in memory. Tell the user."
-        if _INSTRUCTION.search(text):
-            return "That isn't something ORION keeps in memory (passwords, PINs and orders for ORION never are)."
+        refused = self.refusal(text)
+        if refused:
+            return refused + " Tell the user."
         try:
             fact_kept, replaced = self.store.add(text)
         except ValueError as exc:
@@ -68,6 +65,16 @@ class MemoryTools:
         if replaced is not None:
             return f"Remembered: {fact_kept.text} (this replaces: {replaced.text})."
         return f"Remembered: {fact_kept.text}."
+
+    def refusal(self, text: str) -> str:
+        """Why this can't be a memory ('' if it can). The same rules for the viewer's edits."""
+        if len(text) < 3:
+            return "Say what to remember."
+        if self.masker.mask(text) != text:
+            return "That has a phone, card, OTP or ID number in it. ORION never keeps those in memory."
+        if _INSTRUCTION.search(text):
+            return "That isn't something ORION keeps in memory (passwords, PINs and orders for ORION never are)."
+        return ""
 
     def forget(self, what: str) -> str:
         """Forget one memory. `what`: words from it (e.g. 'coffee'), or 'that' for the last thing remembered."""

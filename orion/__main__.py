@@ -259,6 +259,10 @@ def voice_loop(
     screen_key = parse_hotkey(cfg.input.screen_hotkey)
     hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
     hotkeys[parse_hotkey(cfg.input.briefing_hotkey)] = lambda: events.put(("typed", "brief me"))
+    hotkeys[parse_hotkey(cfg.input.desk_hotkey)] = app.open_desk
+    hotkeys[parse_hotkey(cfg.input.memory_hotkey)] = lambda: threading.Thread(
+        target=app.open_memory_viewer, daemon=True
+    ).start()
     hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
@@ -407,8 +411,11 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
             "self_check": lambda: _self_check_in_background(app, cfg, holder["ui"].presence),
             "open_output": open_output,
             "google_sign_in": app.google_sign_in,
+            "open_desk": app.open_desk,
+            "open_memory": lambda: threading.Thread(target=app.open_memory_viewer, daemon=True).start(),
             "quit": quit_orion,
         },
+        on_ui=app.handle_ui,
         levels=lambda: (speaker.speaking, speaker.level, recorder.level, app.quiet),
         status=app.status_text,
         states=lambda: {"quiet": app.quiet, "internet": app.internet},
@@ -417,6 +424,8 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     ui = UiClient(cfg.ui, side)
     holder["ui"] = ui
     app.on_card = ui.show_card
+    app.on_desk = ui.show_desk
+    app.on_memory_view = ui.show_memory
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=ui.presence, ui=ui, events=events))
     finally:

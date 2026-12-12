@@ -504,5 +504,27 @@
     "expect_tools": [
       "set_reminder"
     ]
+  },
+  {
+    "id": "skill_save",
+    "input": "Save a skill called morning check: check my urgent emails, then tell me what's on my calendar today.",
+    "expect_tools": [
+      "save_skill"
+    ]
+  },
+  {
+    "id": "skill_use",
+    "input": "Do my exam prep.",
+    "expect_tools": [
+      "use_skill",
+      "urgent_emails"
+    ]
+  },
+  {
+    "id": "skill_list",
+    "input": "What skills do I have?",
+    "expect_tools": [
+      "list_skills"
+    ]
   }
 ]

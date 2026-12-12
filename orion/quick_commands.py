@@ -36,6 +36,15 @@ _SEARCH_ON = re.compile(rf"^{_POLITE}(?:search|look up|find)\s+(?:on\s+)?{_PLACE
 _SEARCH_X_ON = re.compile(rf"^{_POLITE}(?:search(?:\s+for)?|look up|find|play)\s+(.+?)\s+on\s+{_PLACES}{_END}", re.I)
 _OPEN_SITE = re.compile(rf"^{_POLITE}(?:open|go to)\s+(?:the\s+)?([\w.\- ]+?)(?:\s+website)?{_END}", re.I)
 
+# ORION's own windows and cards, opened without the brain ("show me my calendar").
+_SHOW = rf"^{_POLITE}(?:open|show|bring up|pull up)(?:\s+me)?\s+"
+_DESK = re.compile(rf"{_SHOW}(?:the\s+|my\s+)?(?:orion\s+)?(?:desk|dashboard){_END}", re.I)
+_MEMORY_VIEW = re.compile(rf"{_SHOW}(?:my\s+|the\s+|your\s+)(?:memory|memories|diary|memory viewer){_END}", re.I)
+_SHOW_DAY = re.compile(
+    rf"{_SHOW}(?:my\s+|the\s+)(?:calendar|schedule|day|agenda)(?:\s+for)?(?:\s+(today|tomorrow))?{_END}", re.I
+)
+_SHOW_INBOX = re.compile(rf"{_SHOW}(?:my\s+|the\s+)(?:inbox|emails|mail){_END}", re.I)
+
 _APP_TOOLS = {
     "open": "open_app",
     "launch": "open_app",
@@ -68,6 +77,16 @@ def match(text: str, is_app: Callable[[str], bool] = lambda _n: False) -> Quick 
     text = text.strip()
     if not text or len(text) > 80:
         return None
+    if _DESK.match(text):
+        return Quick("open_desk", reply="Here's your Desk, sir.")
+    if _MEMORY_VIEW.match(text):
+        return Quick("open_memory_viewer", reply="Here's what I remember, sir.")
+    m = _SHOW_DAY.match(text)
+    if m:
+        day = (m.group(1) or "today").lower()
+        return Quick("calendar_events", {"day": day}, reply=f"Here's your {'day' if day == 'today' else day}, sir.")
+    if _SHOW_INBOX.match(text):
+        return Quick("check_inbox", reply="Here's your inbox, sir.")
     m = _TIMER.match(text)
     if m:
         amount, unit, label = _amount(m.group(1)), m.group(2).lower(), (m.group(3) or "").strip()

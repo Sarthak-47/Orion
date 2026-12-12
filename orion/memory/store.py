@@ -35,6 +35,7 @@ KEEP_DAYS = 90
 KEEP_BACKUPS = 7
 SAME_FACT = 0.86  # this similar to an existing memory: it replaces it (the newer one wins)
 RELEVANT = 0.42  # similarity for a memory to count as relevant to a question
+DIARY_MAX_CHARS = 600
 SAID_IT = 0.6  # a past conversation with this share of a forgotten memory's words goes with it
 
 Embed = Callable[[list[str]], np.ndarray]
@@ -64,6 +65,12 @@ CREATE TABLE IF NOT EXISTS turns (
     vector BLOB
 );
 CREATE INDEX IF NOT EXISTS turns_at ON turns(at);
+CREATE TABLE IF NOT EXISTS diary (
+    day TEXT PRIMARY KEY,
+    summary TEXT NOT NULL,
+    requests INTEGER NOT NULL,
+    made REAL NOT NULL
+);
 """
 
 
@@ -187,6 +194,46 @@ class MemoryStore:
             )
             self._db.commit()
             return Fact(cur.lastrowid, text, kind, now, now), None
+
+    def update(self, fact_id: int, text: str) -> Fact | None:
+        """Change a memory's words (from the memory viewer). None if there is no such memory."""
+        text = " ".join(text.split())[:FACT_MAX_CHARS]
+        now = self._clock()
+        with self._lock:
+            found = next((f for f in self.facts() if f.id == fact_id), None)
+            if found is None or not text:
+                return None
+            kind = kind_of(text)
+            self._db.execute(
+                "UPDATE facts SET text=?, kind=?, updated=?, vector=? WHERE id=?",
+                (text, kind, now, self._vector(text), fact_id),
+            )
+            self._db.commit()
+            return Fact(fact_id, text, kind, found.created, now)
+
+    # -- the diary: one short summary per day -------------------------------------------------------
+
+    def diary(self, limit: int = 60) -> list[tuple[str, str, int]]:
+        """(day as YYYY-MM-DD, summary, number of requests), newest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT day, summary, requests FROM diary ORDER BY day DESC LIMIT ?", (limit,))
+            return [(r[0], r[1], r[2]) for r in rows]
+
+    def write_diary(self, day: str, summary: str, requests: int) -> None:
+        with self._lock:
+            self._db.execute(
+                "INSERT OR REPLACE INTO diary(day, summary, requests, made) VALUES (?, ?, ?, ?)",
+                (day, " ".join(summary.split())[:DIARY_MAX_CHARS], requests, self._clock()),
+            )
+            self._db.commit()
+
+    def turns_between(self, start: float, end: float) -> list[Turn]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, at, user, reply, from_content FROM turns WHERE at >= ? AND at < ? ORDER BY at",
+                (start, end),
+            )
+            return [Turn(r[0], r[1], r[2], r[3], bool(r[4])) for r in rows]
 
     def _blob(self, fact_id: int) -> bytes | None:
         row = self._db.execute("SELECT vector FROM facts WHERE id=?", (fact_id,)).fetchone()
@@ -334,14 +381,20 @@ class MemoryStore:
             ],
         }
 
+    def export_with_diary(self) -> dict:
+        data = self.export()
+        data["diary"] = [{"day": d, "summary": s, "requests": n} for d, s, n in self.diary(limit=10_000)]
+        return data
+
     def export_json(self) -> str:
-        return json.dumps(self.export(), indent=2, ensure_ascii=False)
+        return json.dumps(self.export_with_diary(), indent=2, ensure_ascii=False)
 
     def delete_all(self) -> None:
         """Forget everything: memories, conversations and every backup."""
         with self._lock:
             self._db.execute("DELETE FROM facts")
             self._db.execute("DELETE FROM turns")
+            self._db.execute("DELETE FROM diary")
             self._db.commit()
             self._db.execute("VACUUM")
         if self.backup_folder.exists():
@@ -351,6 +404,12 @@ class MemoryStore:
 
 def _forget_in(db: sqlite3.Connection, text: str) -> None:
     db.execute("DELETE FROM facts WHERE lower(text) = lower(?)", (text,))
+    try:  # a diary page that mentions it goes too (it is written again from what's left)
+        for day, summary in list(db.execute("SELECT day, summary FROM diary")):
+            if _overlap(text, summary) >= SAID_IT:
+                db.execute("DELETE FROM diary WHERE day=?", (day,))
+    except sqlite3.OperationalError:  # an old backup without a diary
+        pass
     for turn_id, user, reply in list(db.execute("SELECT id, user, reply FROM turns")):
         if _overlap(text, f"{user} {reply}") >= SAID_IT:
             db.execute("DELETE FROM turns WHERE id=?", (turn_id,))

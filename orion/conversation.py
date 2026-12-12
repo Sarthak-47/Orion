@@ -5,6 +5,7 @@ Kept free of audio and model imports so it can be tested with fakes.
 
 from __future__ import annotations
 
+import itertools
 import re
 import time
 from collections.abc import Callable
@@ -221,7 +222,10 @@ class Conversation:
             rest, pending[0] = pending[0], ""
             release(rest)
 
-        for _round in range(MAX_TOOL_ROUNDS + 1):
+        limit = MAX_TOOL_ROUNDS  # one more when a skill starts: opening it shouldn't cost one of its steps
+        for _round in itertools.count():
+            if _round > limit:
+                break
             calls: list[ToolCall] = []
             said: list[str] = []
             holding = hold and not used_tool
@@ -297,7 +301,12 @@ class Conversation:
                 result = self.tools.run(call, reason=user_text, context=context)
                 messages.append({"role": "tool", "tool_name": call.name, "content": result})
                 trace.tool_calls.append((call.name, dict(call.arguments), result))
-            if _round == MAX_TOOL_ROUNDS - 1:
+            override = getattr(self.tools, "schemas_override", None)
+            narrowed = override() if callable(override) else None
+            if narrowed is not None:
+                schemas = narrowed  # a skill is running: only its declared tools from now on
+                limit = MAX_TOOL_ROUNDS + 1
+            if _round == limit - 1:
                 schemas = None  # last round: answer with what we have, no more tools
         flush_pending()
         if voice is not None and not cancelled():

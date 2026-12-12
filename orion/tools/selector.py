@@ -21,6 +21,7 @@ GROUPS: dict[str, list[str]] = {
     "typing": ["type_text", "open_app", "switch_to_app"],
     "web": ["open_website", "search"],
     "routines": ["save_routine", "run_routine", "list_routines", "delete_routine"],
+    "skills": ["save_skill", "use_skill", "list_skills", "delete_skill"],
     "documents": ["create_document"],
     "maths": ["calculate"],
     "weather": ["weather"],
@@ -78,6 +79,13 @@ EXAMPLES: dict[str, list[str]] = {
         "write a word document about my project",
         "make a pdf with my study plan",
         "prepare slides for my seminar",
+    ],
+    "skills": [
+        "save a skill called exam prep that checks my urgent emails and sets a reminder",
+        "remember how to do this as a skill",
+        "what skills do I have",
+        "delete my exam prep skill",
+        "teach you a new skill",
     ],
     "routines": [
         "create a routine called study mode that opens vs code and sets the volume to 30",

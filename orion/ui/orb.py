@@ -316,6 +316,8 @@ class _Bridge(QObject):
     toggle_cursor = Signal()
     open_area = Signal()
     show_card = Signal(object)
+    show_desk = Signal(object)
+    show_memory = Signal(object)
     clear_cards = Signal()
     quit = Signal()
 
@@ -331,6 +333,7 @@ class OrbUi:
         latest_trace: Callable[[], object] = lambda: None,
         tray: TrayActions | None = None,
         on_area: Callable[[str], None] = lambda _text: None,
+        on_ui: Callable[..., None] = lambda *_args: None,
     ) -> None:
         self.cfg = cfg
         self.qt = QApplication.instance() or QApplication(sys.argv[:1])
@@ -361,6 +364,18 @@ class OrbUi:
         if self.cards is not None:
             self._bridge.show_card.connect(self.cards.add)
             self._bridge.clear_cards.connect(self.cards.clear)
+        # The Desk and the memory viewer (Phase 5c): normal windows you open and close.
+        from orion.ui.desk_view import DeskWindow
+        from orion.ui.memory_view import MemoryWindow
+
+        self.desk = DeskWindow(on_refresh=lambda: on_ui("desk_refresh"))
+        self.memory_window = MemoryWindow(
+            on_forget=lambda fact_id: on_ui("memory_forget", fact_id),
+            on_edit=lambda fact_id, text: on_ui("memory_edit", fact_id, text),
+            on_refresh=lambda: on_ui("memory_refresh"),
+        )
+        self._bridge.show_desk.connect(self.desk.show_data)
+        self._bridge.show_memory.connect(self.memory_window.show_data)
         self.error: BaseException | None = None
 
     @property
@@ -390,7 +405,7 @@ class OrbUi:
             extra.append(self.capsule)
         if self.cards is not None:
             extra.append(self.cards)
-        return [self.orb, self.box, self.debug, *extra]
+        return [self.orb, self.box, self.debug, self.desk, self.memory_window, *extra]
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
@@ -401,6 +416,12 @@ class OrbUi:
 
     def clear_cards(self) -> None:
         self._bridge.clear_cards.emit()
+
+    def show_desk(self, data: dict) -> None:
+        self._bridge.show_desk.emit(data)
+
+    def show_memory(self, data: dict) -> None:
+        self._bridge.show_memory.emit(data)
 
     def toggle_debug(self) -> None:
         """Show or hide the "What ORION sees" panel (safe to call from any thread)."""
@@ -442,6 +463,8 @@ class OrbUi:
             self.orb.hide()
             self.box.hide()
             self.debug.hide()
+            self.desk.hide()
+            self.memory_window.hide()
             if self.capsule is not None:
                 self.capsule.hide()
             if self.cards is not None:

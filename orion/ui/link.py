@@ -100,6 +100,7 @@ class UiSide:
     on_typed: Callable[[str], None] = lambda _text: None
     on_area: Callable[[str], None] = lambda _text: None
     on_tray: dict[str, Callable[[], None]] = field(default_factory=dict)
+    on_ui: Callable[..., None] = lambda *_args: None  # clicks in the Desk and the memory viewer
     levels: Callable[[], tuple[bool, float, float, bool]] = lambda: (False, 0.0, 0.0, False)
     status: Callable[[], str] = lambda: "ORION is running."
     states: Callable[[], dict[str, bool]] = dict
@@ -159,6 +160,14 @@ class UiClient:
     def clear_cards(self) -> None:
         self._command("clear_cards")
 
+    def show_desk(self, data: dict) -> None:
+        _allow_focus(getattr(self._proc, "pid", None))
+        self.send(("desk", data))
+
+    def show_memory(self, data: dict) -> None:
+        _allow_focus(getattr(self._proc, "pid", None))
+        self.send(("memview", data))
+
     def quit(self) -> None:
         self.send(("cmd", "quit"))
 
@@ -170,6 +179,8 @@ class UiClient:
             self.side.on_typed(msg[1])
         elif kind == "area":
             self.side.on_area(msg[1])
+        elif kind == "ui":
+            self.side.on_ui(*msg[1:])
         elif kind == "tray":
             action = self.side.on_tray.get(msg[1])
             if action is not None:

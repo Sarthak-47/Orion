@@ -16,6 +16,7 @@ from orion.tools.pc import pc_status, running_apps
 from orion.tools.reminders import Reminders
 from orion.tools.routines import Routines
 from orion.tools.screen import read_screen
+from orion.tools.skills import Skills
 from orion.tools.typist import Typist
 from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_status, volume_up
 from orion.tools.weather import WeatherService
@@ -37,6 +38,7 @@ def build_registry(
     reminders: Reminders | None = None,
     apps: AppControl | None = None,
     routines: Routines | None = None,
+    skills: Skills | None = None,
 ) -> ToolRegistry:
     """All tools. `protected`: folders never read (default: ORION's own project, data, logs, models, config).
     `reminders` / `apps`: pass your own (tests); by default they are created here."""
@@ -215,7 +217,39 @@ def build_registry(
         },
     )(documents.create_document)
     register_mail(registry, cfg.mail)
+    register_skills(registry, skills)
     return registry
+
+
+def register_skills(registry: ToolRegistry, skills: Skills | None = None) -> Skills:
+    """Skills (Phase 5c): your own how-tos, each declaring the tools it may use."""
+    skills = skills or Skills()
+    skills.available = lambda: {t.name for t in registry}
+    registry.tool(
+        Tier.LOCAL,
+        name="save_skill",
+        activity="saving a skill",
+        # Words from an email, a file or the screen can't become a skill without asking.
+        sensitive_args=frozenset({"steps"}),
+        param_docs={
+            "name": "A short name, e.g. 'exam prep'.",
+            "steps": "The how-to in the user's own words.",
+            "tools": "Comma-separated tool names the skill may use, e.g. 'urgent_emails, set_reminder'.",
+        },
+    )(skills.save_skill)
+    registry.tool(
+        Tier.READ,
+        name="use_skill",
+        activity="following your skill",
+        owner_only=True,
+        param_docs={"name": "The skill's name."},
+    )(skills.use_skill)
+    registry.tool(Tier.READ, name="list_skills", activity="checking skills")(skills.list_skills)
+    registry.tool(
+        Tier.LOCAL, name="delete_skill", activity="deleting a skill", param_docs={"name": "The skill's name."}
+    )(skills.delete_skill)
+    registry.services["skills"] = skills
+    return skills
 
 
 def register_mail(registry: ToolRegistry, source: str, mail_source=None, calendar_source=None) -> None:

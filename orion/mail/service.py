@@ -21,7 +21,7 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from functools import wraps
 
-from orion.cards import make_card
+from orion.cards import make_card, timeline_card
 from orion.mail.models import CalendarSource, Email, Event, MailSource, MailUnavailable
 from orion.safety.tiers import Verdict
 from orion.tools.reminders import parse_clock
@@ -422,6 +422,21 @@ class CalendarService:
             self._card("text", label, ["Nothing on the calendar."])
             return f"{label}: nothing on the calendar."
         many = (end - start).days > 1
+        if not many:  # one day: a timeline, with what's over dimmed and what's on now marked
+            now = self._clock()
+            items = [
+                [
+                    "all day" if ev.all_day else f"{ev.start:%H:%M}",
+                    ev.title + (" (tentative)" if ev.tentative else "") + (f", {ev.location}" if ev.location else ""),
+                    "done" if ev.end <= now else "now" if ev.start <= now else "",
+                ]
+                for ev in events
+            ]
+            try:
+                self.show(timeline_card(label, items))
+            except Exception:
+                pass
+            return "\n".join([f"{label}:", *(_event_line(ev, many) for ev in events)])
         self._card(
             "table",
             label,

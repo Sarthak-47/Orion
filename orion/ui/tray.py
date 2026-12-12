@@ -29,6 +29,8 @@ class TrayActions:
     open_output: Callable[[], None] = lambda: None
     google_sign_in: Callable[[], None] = lambda: None
     clear_cards: Callable[[], None] = lambda: None
+    open_desk: Callable[[], None] = lambda: None
+    open_memory: Callable[[], None] = lambda: None
     quit: Callable[[], None] = lambda: None
     states: dict[str, Callable[[], bool]] = field(default_factory=dict)  # "quiet", "internet", "orb", "cursor"
 
@@ -108,6 +110,8 @@ class Tray:
         )
         self._checks: dict[str, QAction] = {}
         self._add("Open ORION panel", self.panel.toggle)
+        self._add("The Desk", actions.open_desk)
+        self._add("My memory and diary", actions.open_memory)
         self.menu.addSeparator()
         self._add("Show the orb", actions.toggle_orb, check="orb")
         self._add("Orb follows my cursor", actions.toggle_cursor_mode, check="cursor")

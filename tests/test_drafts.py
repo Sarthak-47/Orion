@@ -339,8 +339,10 @@ def test_tools_put_their_results_on_cards(mail, cal):
     mail.check_inbox()
     assert mail.cards[-1]["kind"] == "list" and mail.cards[-1]["title"].startswith("Unread emails")
     assert any("[suspicious]" in line for line in mail.cards[-1]["lines"])
-    cal.calendar_events("today")
-    assert cal.cards[-1]["kind"] == "table" and cal.cards[-1]["rows"][0][1] == "DBMS lecture"
+    cal.calendar_events("today")  # one day: a timeline
+    assert cal.cards[-1]["kind"] == "timeline" and cal.cards[-1]["items"][0][1].startswith("DBMS lecture")
+    cal.calendar_events("this week")  # several days: a table
+    assert cal.cards[-1]["kind"] == "table"
     cal.free_time("tomorrow")
     assert cal.cards[-1]["title"].endswith("free time")
 

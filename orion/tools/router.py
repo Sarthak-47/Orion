@@ -90,6 +90,11 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "or unmute.",
     ),
     (
+        re.compile(r"\bskills?\b|\bremember how to\b|\bhow-?to\b", re.IGNORECASE),
+        "Use save_skill (name, the steps in the user's words, and the exact tool names it needs), use_skill, "
+        "list_skills or delete_skill for this.",
+    ),
+    (
         re.compile(r"\broutines?\b", re.IGNORECASE),
         "Use save_routine, run_routine, list_routines or delete_routine for this.",
     ),
@@ -179,7 +184,7 @@ PROMISE = re.compile(
 _TOOL_NAMES = re.compile(
     r"\b(weather|pc_status|running_apps|read_file|list_folder|calculate|read_screen|set_reminder|set_timer"
     r"|list_reminders|cancel_reminder|schedule_job|open_app|close_app|switch_to_app|play_pause|next_track|previous_track"
-    r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document"
+    r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document|save_skill|use_skill|list_skills|delete_skill"
     r"|volume_status|volume_up|volume_down|set_volume|mute|unmute"
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
     r"|draft_reply|draft_email|add_tentative_event|remember|forget|memories|recall|export_everything)\b"
