@@ -14,29 +14,13 @@ from PySide6.QtWidgets import QWidget
 
 from orion.cards import clean_card
 from orion.ui.card_paint import CardPainter, Laid
+from orion.ui.desk_layout import COLUMN, GAP, columns_for, place
 
-COLUMN = 380
-GAP = 14
 HEADER = 58
 REFRESH_MS = 60_000
 _BG = QColor(6, 10, 18)
 _HEAD = QColor(225, 240, 255)
 _DIM = QColor(130, 150, 175)
-
-
-def columns_for(width: int) -> int:
-    return max(1, min(3, (width - GAP) // (COLUMN + GAP)))
-
-
-def place(heights: list[int], columns: int) -> list[tuple[int, int]]:
-    """(column, top) for each card: each goes into the shortest column so far."""
-    tops = [0] * columns
-    out = []
-    for h in heights:
-        col = tops.index(min(tops))
-        out.append((col, tops[col]))
-        tops[col] += h + GAP
-    return out
 
 
 class DeskWindow(QWidget):

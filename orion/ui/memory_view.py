@@ -24,6 +24,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from orion.ui.desk_layout import diary_text
+
 _STYLE = (
     "QWidget { background: #0b1018; color: #dbe9f7; font-family: 'Segoe UI'; font-size: 13px; }"
     "QListWidget, QPlainTextEdit { background: #0f1724; border: 1px solid #23415f; border-radius: 6px; }"
@@ -33,16 +35,6 @@ _STYLE = (
     "QTabBar::tab { background: #0f1724; padding: 8px 16px; border: 1px solid #23415f; }"
     "QTabBar::tab:selected { background: #1d3a57; }"
 )
-
-
-def diary_text(pages: list[dict]) -> str:
-    if not pages:
-        return "No diary pages yet. A page is written for each day you talk to ORION."
-    out = []
-    for page in pages:
-        n = int(page.get("requests", 0))
-        out.append(f"{page.get('day', '')}  ({n} request{'s' if n != 1 else ''})\n{page.get('text', '')}")
-    return "\n\n".join(out)
 
 
 class MemoryWindow(QWidget):

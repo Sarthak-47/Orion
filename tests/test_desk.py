@@ -22,8 +22,7 @@ from orion.safety.masking import Masker
 from orion.tools import register_mail, register_skills
 from orion.tools.reminders import Reminders
 from orion.tools.skills import Skills
-from orion.ui.desk_view import columns_for, place
-from orion.ui.memory_view import diary_text
+from orion.ui.desk_layout import columns_for, diary_text, place
 from tests.test_internet import FakeServer
 from tests.test_memory import RecordingBrain, fake_embed
 
