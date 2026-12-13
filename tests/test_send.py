@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 
 import pytest
 
@@ -220,14 +221,14 @@ def test_no_writing_to_startup_or_system_places(tmp_path):
         out / "x.ps1",
         out / "y.lnk",
         out / ".env",
-        tmp_path / "elsewhere.docx",
-        "C:/Windows/System32/a.txt",
-        "C:/ProgramData/Microsoft/Windows/Start Menu/Programs/Startup/a.txt",
-        "C:/Users/me/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/a.docx",
-        "C:/Users/me/Documents/WindowsPowerShell/profile.txt",
+        tmp_path / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "a.docx",
+        tmp_path / "Documents" / "WindowsPowerShell" / "profile.txt",
     ]
+    if sys.platform == "win32":  # ORION's own platform; these paths mean nothing elsewhere (CI runs Linux)
+        blocked += ["C:/Windows/System32/a.txt", "C:/ProgramData/Microsoft/Windows/Start Menu/Programs/Startup/a.txt"]
     for path in blocked:
-        assert check_write(path, [out, "C:/"]).level == Level.BLOCK, path
+        assert check_write(path, [out, tmp_path, "C:/"]).level == Level.BLOCK, path  # even inside allowed roots
+    assert check_write(tmp_path / "elsewhere.docx", [out]).level == Level.BLOCK  # outside the output folder
 
 
 def test_the_brain_knows_sending_needs_a_click():
