@@ -86,6 +86,8 @@ class Speaker:
         self._lock = threading.Lock()
         self._idle = threading.Condition(self._lock)
         self.on_first_audio: Callable[[], None] | None = None
+        # Everything sent to the speakers, for the echo canceller (hands-free, orion.audio.echo).
+        self.on_played: Callable[[np.ndarray, int], None] | None = None
         self.meter = LevelMeter()  # how loud the voice is right now (for the orb)
         self._heard_until = 0.0
         self._rng = np.random.default_rng()
@@ -216,6 +218,18 @@ class Speaker:
         self._heard_until = start + seconds
         self.meter.push(rms_level(chunk), start, seconds)
 
+    @property
+    def output_latency(self) -> float:
+        return float(self._stream.latency)
+
+    def _played(self, chunk: np.ndarray) -> None:
+        hook = self.on_played
+        if hook is not None:
+            try:
+                hook(chunk, SAMPLE_RATE)
+            except Exception:  # the echo canceller must never stop the voice
+                self.on_played = None
+
     def _keep_awake(self) -> None:
         """Nothing to say right now: keep the audio device busy with an inaudible hiss.
         (The write waits while the buffer is full, so this also paces the loop.)"""
@@ -224,6 +238,8 @@ class Speaker:
             self._stream.write(hiss)
         except Exception:  # the stream was closed (ORION is stopping)
             time.sleep(0.05)
+            return
+        self._played(hiss)
 
     def _play_loop(self) -> None:
         while True:
@@ -243,4 +259,5 @@ class Speaker:
                 chunk = samples[start : start + _CHUNK]
                 self._stream.write(chunk)
                 self._track_level(chunk)
+                self._played(chunk)
             self._done_one(gen)

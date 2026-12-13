@@ -27,6 +27,8 @@ CAN_DO_NOW = [
     "schedule checks that run later on their own and report back (schedule_job; they only look things up), "
     "save and follow the user's own skills (how-tos that may use only the tools they declare: save_skill, "
     "use_skill, list_skills, delete_skill), and open the Desk (the day on one screen) or the memory viewer",
+    "listen hands-free when the user switches it on (Ctrl+Alt+H, or saying 'start listening'): then they just "
+    "say 'Orion' anywhere in a sentence instead of holding the talk key, and can interrupt you by voice",
 ]
 # Added to CAN_DO_NOW when mail and calendar are connected (Phase 4).
 MAIL_CAN_DO = (

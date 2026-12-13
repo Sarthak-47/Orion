@@ -31,6 +31,7 @@ class TrayActions:
     clear_cards: Callable[[], None] = lambda: None
     open_desk: Callable[[], None] = lambda: None
     open_memory: Callable[[], None] = lambda: None
+    toggle_hands_free: Callable[[], None] = lambda: None
     quit: Callable[[], None] = lambda: None
     states: dict[str, Callable[[], bool]] = field(default_factory=dict)  # "quiet", "internet", "orb", "cursor"
 
@@ -116,6 +117,7 @@ class Tray:
         self._add("Show the orb", actions.toggle_orb, check="orb")
         self._add("Orb follows my cursor", actions.toggle_cursor_mode, check="cursor")
         self._add("Quiet mode", actions.toggle_quiet, check="quiet")
+        self._add('Hands-free (say "Orion")', actions.toggle_hands_free, check="hands_free")
         self._add("Internet", actions.toggle_internet, check="internet")
         self.menu.addSeparator()
         self._add("What ORION sees", actions.show_debug)

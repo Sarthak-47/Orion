@@ -95,6 +95,7 @@ class Transcriber:
         self.device = cfg.device
         self.languages = tuple(cfg.languages)
         self._lock = threading.Lock()
+        self._busy = threading.Lock()  # push-to-talk and hands-free take turns
         try:
             self._model = self._load_gpu()
         except Exception as exc:  # GPU missing, out of memory, or CUDA libraries absent
@@ -151,6 +152,10 @@ class Transcriber:
             return Transcript("", "en", seconds)
         with self._lock:
             model = self._model
+        with self._busy:
+            return self._transcribe(audio, model, seconds)
+
+    def _transcribe(self, audio: np.ndarray, model, seconds: float) -> Transcript:
         language = self._pick_language(audio, model)
         segments, _ = model.transcribe(
             audio,

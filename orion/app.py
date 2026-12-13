@@ -87,6 +87,21 @@ SEND_TOOLS = frozenset({"send_email", "send_reply"})
 _SAYS_SEND = re.compile(r"\bsend\b", re.IGNORECASE)
 
 
+_LISTEN = re.compile(
+    r"^\s*(?:please\s+)?(start|stop|turn on|turn off|switch on|switch off)\s+(?:the\s+)?"
+    r"(hands[- ]?free(?: mode)?|listening(?: for my name)?)(?:\s+mode)?[\s.!]*$",
+    re.IGNORECASE,
+)
+
+
+def _listen_command(text: str) -> bool | None:
+    """'start listening' / 'turn off hands-free' -> True / False; anything else -> None."""
+    found = _LISTEN.match(text or "")
+    if found is None:
+        return None
+    return found.group(1).lower() in ("start", "turn on", "switch on")
+
+
 class GatedTools:
     """The conversation's tools: everything goes through the gatekeeper, results go back as text."""
 
@@ -276,6 +291,7 @@ class OrionApp:
         self.in_turn = False
         self.last_active = -1e9
         self.proactive = None  # set below (Phase 5b)
+        self.hands_free = None  # the hands-free runner (Phase 7a), set by the voice loop
         self.gatekeeper = Gatekeeper(
             self.registry,
             self.audit,
@@ -450,6 +466,15 @@ class OrionApp:
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         self.tools.speaker_verified = verified
         self.tools.new_turn()
+        listen = _listen_command(text)
+        if listen is not None:
+            if self.hands_free is None:
+                reply = "Hands-free works in voice mode with the orb, sir."
+            elif not verified:
+                reply = ONLY_OWNER
+            else:
+                reply = self.hands_free.start() if listen else self.hands_free.stop()
+            return self._quick_reply(text, reply, start, speak, "hands-free " + ("on" if listen else "off"))
         command = parse_command(text)
         if command is not None:
             if command == ON and not verified:
@@ -801,6 +826,12 @@ class OrionApp:
             f"Speech recognition: {self.speech_device}",
             f"Brain:             {self.cfg.brain.model}",
         ]
+        if self.hands_free is not None:
+            hf = self.hands_free
+            lines.append(
+                "Hands-free:        "
+                + (f"on (heard {hf.heard}, other voices ignored {hf.ignored_voices})" if hf.on else "off")
+            )
         if self.memory is not None:
             facts, turns = self.memory.store.counts()
             lines.append(f"Memory:            {facts} things, {turns} past requests")

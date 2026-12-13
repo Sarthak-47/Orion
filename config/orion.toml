@@ -63,6 +63,7 @@ briefing_hotkey = "ctrl+alt+g"
 # The Desk (your day on one screen) and the memory viewer (edit or forget anything; the diary).
 desk_hotkey = "ctrl+alt+d"
 memory_hotkey = "ctrl+alt+m"
+hands_free_hotkey = "ctrl+alt+h"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.
@@ -103,6 +104,15 @@ mail = "none"
 # accurate) and the orb animates more slowly, to save power. Set false to keep full speed.
 # (Low GPU memory or a game always moves speech recognition to the CPU, whatever this says.)
 battery_saver = true
+
+[listen]
+# Hands-free: say "Orion" anywhere in a sentence ("Orion, what's the time?" or "what's the time, Orion?")
+# instead of holding the talk key, and talk over ORION to interrupt it ("stop", or a new request).
+# Needs your voiceprint (python -m orion --enroll): only your voice is ever transcribed; the TV and other
+# people are ignored. Toggle any time: Ctrl+Alt+H, the tray, or say "start listening" / "stop listening".
+hands_free = false
+follow_up_seconds = 6.0
+echo_cancellation = true
 
 [voice]
 # Speaker verification. After you enrol (python -m orion --enroll, about 30 seconds), only your

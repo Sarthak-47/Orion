@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0 — Phase 7a: hands-free and voice interruptions
+
+- **Hands-free** (Ctrl+Alt+H, the tray, "start listening" / "stop listening", or `[listen] hands_free`): say "Orion" anywhere in a sentence instead of holding the talk key. "Hey Orion" alone gets "Yes, sir?"; for a few seconds after an answer, follow-ups need no name. Needs your voiceprint.
+- **Only your voice is transcribed:** each bit of speech is checked against your voiceprint first; the TV and other people are dropped before any speech recognition, and no sound is ever saved. (While ORION talks, a short word from anyone is checked only for "stop".)
+- **Talk over ORION:** "stop" cuts it short; "Orion, ..." stops it and asks something new. ORION's own voice is taken out of the microphone by WebRTC's echo canceller (the `livekit` package, running only on this PC), so this works through speakers too.
+- Speech is found by Silero (already shipped with faster-whisper); the orb always shows "hands-free" while the microphone is on; the panel shows how many bits were heard and how many other voices were ignored.
+- New dependency: `livekit==1.3.0` (with aiofiles and types-protobuf), used only for its echo canceller.
+
 ## 0.16.0 — Phase 6: sending email, only from a confirmation card
 
 - **Send an email or a reply** ("send an email to ... saying ...", "send a reply to Priya saying ..."), switched off until `send_email = true` in `config/orion.toml`.

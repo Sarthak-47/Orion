@@ -264,6 +264,8 @@ def voice_loop(
         target=app.open_memory_viewer, daemon=True
     ).start()
     hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
+    hands_free = _hands_free(app, cfg, transcriber, voice_id, events, interrupt, show)
+    hotkeys[parse_hotkey(cfg.input.hands_free_hotkey)] = lambda: _toggle_hands_free(app, show)
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
         print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
@@ -276,6 +278,7 @@ def voice_loop(
             held.set()
             interrupt.set()
             speaker.stop()  # you started talking: ORION stops and never hears itself
+            hands_free.pause(True)
             events.put(("start", time.perf_counter()))
         elif key == keyboard.Key.esc and speaker.speaking:
             interrupt.set()
@@ -286,6 +289,7 @@ def voice_loop(
     def on_release(key) -> None:
         if key in talk_keys and held.is_set():
             held.clear()
+            hands_free.pause(False)
             events.put(("stop", time.perf_counter()))
 
     def reply(text: str, at: float, speak: bool = True, verified: bool = True) -> None:
@@ -324,6 +328,16 @@ def voice_loop(
                 # A timeout keeps the loop responsive to the kill switch and Ctrl+C.
                 kind, value = events.get(timeout=0.5)
             except queue.Empty:
+                continue
+            if kind == "spoken":
+                # Hands-free: a request in your (verified) voice that said "Orion".
+                interrupt.set()
+                speaker.stop()
+                interrupt.clear()
+                stt_s = None
+                print(f"You (hands-free): {value}")
+                capsule.new_turn(value)
+                reply(value, time.perf_counter(), speak=not app.quiet)
                 continue
             if kind == "typed":
                 # Typed questions work in Quiet mode too; the reply is then shown, not spoken.
@@ -372,9 +386,67 @@ def voice_loop(
                 show.note("voice not recognised", 3.0)
             reply(heard.text, value, verified=verified)
     finally:
+        hands_free.stop()
         monitor.stop()
         listener.stop()
         shortcuts.stop()
+
+
+def _hands_free(app: OrionApp, cfg: Config, transcriber, voice_id: dict, events, interrupt, show):
+    """The hands-free runner (Phase 7a): built now, started now only if [listen] hands_free is on."""
+    from orion.audio.echo import NoEcho, make_echo
+    from orion.audio.listen import MicListener
+    from orion.handsfree import ACK, HandsFreeRunner
+
+    speaker = app.speaker
+    echo = make_echo(speaker.output_latency) if cfg.listen.echo_cancellation else NoEcho()
+    speaker.on_played = echo.played
+
+    def verify(audio):
+        model = voice_id.get("model")
+        return None if model is None else model.verify(audio).verified  # not loaded yet: nothing counts
+
+    def ask(text: str) -> None:
+        interrupt.set()  # a reply in progress stops: you've moved on
+        events.put(("spoken", text))
+
+    def stop() -> None:
+        interrupt.set()
+        speaker.stop()
+
+    runner = HandsFreeRunner(
+        verify=verify,
+        transcribe=lambda audio: transcriber.transcribe(audio).text,
+        on_ask=ask,
+        on_stop=stop,
+        on_ack=lambda: speaker.cue(ACK),
+        speaking=lambda: speaker.speaking,
+        quiet=lambda: app.quiet,
+        note=lambda text: show.note(text, 2.0),
+        audit=app.audit.record,
+        listener_factory=lambda on_speech: MicListener(on_speech, echo=echo),
+        follow_up=cfg.listen.follow_up_seconds,
+    )
+    speaker.prepare_cues([ACK])
+    app.hands_free = runner
+    if cfg.listen.hands_free:
+        threading.Thread(target=lambda: _toggle_hands_free(app, show, on=True), daemon=True).start()
+    return runner
+
+
+def _toggle_hands_free(app: OrionApp, show, on: bool | None = None) -> None:
+    from orion.audio.voiceid import VOICEPRINT
+
+    runner = app.hands_free
+    if runner is None:
+        return
+    turn_on = (not runner.on) if on is None else on
+    if turn_on and not VOICEPRINT.exists():
+        app.say("Hands-free needs to know your voice first, sir. Run python -m orion --enroll once.")
+        return
+    result = runner.start() if turn_on else runner.stop()
+    show.note("hands-free on" if runner.on else "hands-free off", 3.0)
+    print(f"\n  [{result}]")
 
 
 def voice_with_orb(app: OrionApp, cfg: Config) -> None:
@@ -412,13 +484,18 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
             "open_output": open_output,
             "google_sign_in": app.google_sign_in,
             "open_desk": app.open_desk,
+            "toggle_hands_free": lambda: _toggle_hands_free(app, holder["ui"].presence),
             "open_memory": lambda: threading.Thread(target=app.open_memory_viewer, daemon=True).start(),
             "quit": quit_orion,
         },
         on_ui=app.handle_ui,
         levels=lambda: (speaker.speaking, speaker.level, recorder.level, app.quiet),
         status=app.status_text,
-        states=lambda: {"quiet": app.quiet, "internet": app.internet},
+        states=lambda: {
+            "quiet": app.quiet,
+            "internet": app.internet,
+            "hands_free": app.hands_free is not None and app.hands_free.on,
+        },
         trace_text=lambda: format_trace(app.conv.last_trace),
     )
     ui = UiClient(cfg.ui, side)

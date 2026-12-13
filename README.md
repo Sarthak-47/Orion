@@ -22,7 +22,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 5b: speaking up at the right moment.** A briefing on your first conversation of the day (or "good morning", "brief me", Ctrl+Alt+G), built from your calendar, mail and reminders without the AI; "meeting in 10 minutes", new urgent mail, break and battery nudges; scheduled checks ("every weekday at 8, check my urgent emails"). Quiet during full-screen apps, calls and your quiet hours. The orb's colour follows the time of day.
 - ✅ **Phase 5c: the Desk, richer cards, memory viewer, skills.** Ctrl+Alt+D or "open the desk": your day, urgent mail, reminders, weather, the PC and memory on one screen; "show me my calendar" opens it as a timeline without the AI; charts and timelines on cards; Ctrl+Alt+M or "open my memory": edit or forget anything, and a diary page per day; skills: "save a skill called exam prep: ..." and "do my exam prep", each skill limited to the tools it declares.
 - ✅ **Phase 6: sending email, only from a confirmation card.** Switched off until you turn it on. "Send an email to ... saying ..." / "send a reply to Priya saying ..." puts the whole email on a card; it goes out only when you click Send (and type your PIN, if you set one). Never by voice, at most 5 an hour, and never in the same request that read an email.
-- Next: **Phase 7**, the movie features (wake word, joining a conversation, drawing on screen).
+- ✅ **Phase 7a: hands-free and voice interruptions.** Ctrl+Alt+H (or "start listening"): say "Orion" anywhere in a sentence instead of holding the talk key, "Hey Orion" alone gets "Yes, sir?", follow-ups need no name for a few seconds, and you can talk over ORION ("stop", or a new request). Only your voice is ever transcribed: the TV and other people are ignored before any speech recognition.
+- Next: **Phase 7b**, joining a conversation, Telegram, drawing on screen and clicking in apps.
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -58,7 +59,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -102,6 +103,16 @@ ORION tells you things without being asked, but never acts by itself. Settings a
 - **Instant cards:** "show me my calendar" (or "... for tomorrow") and "show my inbox" open their card without the AI.
 - **The memory viewer** (Ctrl+Alt+M, the tray, or "open my memory"): everything ORION remembers, to search, edit or forget (an edit follows the same rules as "remember that ..."). The **Diary** tab has one page per day, written when the day is over and ORION is idle: a short summary for busy days (from your own requests only, by the AI with no tools), a plain list for quiet ones.
 - **Skills:** "save a skill called exam prep: check my urgent emails and tell me which one matters most". ORION picks the tools the skill needs and shows them on a card. "Do my exam prep" then runs it, and only those tools can be used while it runs. Skills are only ever your own (none can be installed, and an email can't create one); they're in `data/skills.json` and in "export everything". "What skills do I have?" / "delete my exam prep skill".
+
+## Hands-free (say "Orion")
+
+Needs your voiceprint first: `python -m orion --enroll` (about 30 seconds). Then press **Ctrl+Alt+H** (or the tray's "Hands-free", or say "start listening"; `[listen] hands_free = true` in `config/orion.toml` turns it on at start). The orb shows "hands-free" while the microphone is listening.
+
+- Say **"Orion"** anywhere: "Orion, what's the weather?", "what's the time, Orion?". "Hey Orion" alone gets "Yes, sir?" and the next sentence is the request.
+- For a few seconds after an answer you can follow up without the name ("and tomorrow?").
+- **Talk over ORION:** "stop" cuts it short; "Orion, ..." stops it and asks something new. ORION takes its own voice out of the microphone (echo cancellation, on this PC), so this works with speakers too; headphones work best.
+- **Privacy:** every bit of speech is first checked against your voiceprint. Other voices (the TV, people around you) are dropped right there, never transcribed or kept. The one exception: while ORION is talking, a short word from anyone is checked only for "stop". No sound is ever saved.
+- The talk key still works as before (hands-free pauses while you hold it). Quiet mode also mutes hands-free.
 
 ## Sending email (off until you switch it on)
 

@@ -60,6 +60,7 @@ class InputConfig:
     briefing_hotkey: str = "ctrl+alt+g"  # your daily briefing, any time
     desk_hotkey: str = "ctrl+alt+d"  # the Desk: your day on one screen
     memory_hotkey: str = "ctrl+alt+m"  # the memory viewer and diary
+    hands_free_hotkey: str = "ctrl+alt+h"  # hands-free on/off: say "Orion" instead of holding the talk key
 
 
 @dataclass
@@ -78,6 +79,16 @@ class VoiceIdConfig:
     # ORION act or go online; other voices can still chat.
     enabled: bool = True
     threshold: float = 0.35  # how alike a voice must be to yours (0-1); higher is stricter
+
+
+@dataclass
+class ListenConfig:
+    # Hands-free (Phase 7a): say "Orion" anywhere in a sentence instead of holding the talk key, and
+    # interrupt ORION by voice. Needs your voiceprint (python -m orion --enroll): only your voice is ever
+    # transcribed. Toggle any time with Ctrl+Alt+H, the tray, or "start/stop listening".
+    hands_free: bool = False  # on when ORION starts
+    follow_up_seconds: float = 6.0  # after an answer, go on without saying "Orion" for this long
+    echo_cancellation: bool = True  # take ORION's own voice out of the microphone (talk over it)
 
 
 @dataclass
@@ -135,6 +146,7 @@ class Config:
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     power: PowerConfig = field(default_factory=PowerConfig)
     voice: VoiceIdConfig = field(default_factory=VoiceIdConfig)
+    listen: ListenConfig = field(default_factory=ListenConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
 

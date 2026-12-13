@@ -30,6 +30,7 @@ class WindowsState:
             voice_level=lambda: self.voice,
             mic_level=lambda: self.mic,
             quiet=lambda: self.quiet,
+            ears=lambda: self.states.get("hands_free", False),
         )
 
 
@@ -109,11 +110,13 @@ def run_windows(conn, cfg) -> None:
         google_sign_in=lambda: send(("tray", "google_sign_in")),
         open_desk=lambda: send(("tray", "open_desk")),
         open_memory=lambda: send(("tray", "open_memory")),
+        toggle_hands_free=lambda: send(("tray", "toggle_hands_free")),
         clear_cards=lambda: holder["ui"].clear_cards(),
         quit=lambda: send(("tray", "quit")),
         states={
             "quiet": lambda: state.states.get("quiet", False),
             "internet": lambda: state.states.get("internet", False),
+            "hands_free": lambda: state.states.get("hands_free", False),
             "orb": lambda: holder["ui"].orb_visible,
             "cursor": lambda: holder["ui"].cursor_mode,
         },
