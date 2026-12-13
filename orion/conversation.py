@@ -97,6 +97,7 @@ class Conversation:
     on_trace: Callable[[Trace], None] = lambda _trace: None
     fillers: FillerPicker = field(default_factory=FillerPicker)
     mail_connected: bool = False  # mail and calendar tools are there (tells the brain it can use them)
+    mail_send: bool = False  # sending is switched on (Phase 6): always through a confirmation card
     # Memory: what ORION remembers that matters for a question (None: memory is off).
     memory_for: Callable[[str], list[str]] | None = None
 
@@ -135,6 +136,7 @@ class Conversation:
         reminders = (f"({tool_hint})\n" if tool_hint else "") + turn_hint(user_text)
         prompt = system_prompt(
             mail=self.mail_connected,
+            mail_send=self.mail_connected and self.mail_send,
             memory=self.memory_for is not None,
             memories=self.remembered(user_text),
             earlier=self.earlier_requests(),

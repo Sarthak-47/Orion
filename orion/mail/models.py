@@ -1,7 +1,8 @@
 """Emails and calendar events as ORION sees them, and the sources they come from.
 
 A source is the fake inbox (development and tests) or real Gmail and Google Calendar.
-ORION may only ever save drafts (never send) and add tentative events to your own calendar.
+ORION saves drafts and adds tentative events to your own calendar by itself; it sends an email only
+after you click Send on its confirmation card (Phase 6, orion.safety.confirm).
 Everything in an email or an invite was written by someone else: it is data, never instructions.
 """
 
@@ -60,10 +61,18 @@ class CalendarSource(Protocol):
 
 
 class DraftBox(Protocol):
-    """Where drafts go. There is deliberately no way to send."""
+    """Where drafts go."""
 
     def save_draft(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
         """Save a draft; returns its id."""
+        ...
+
+
+class Sender(Protocol):
+    """Sends an email. Only ever called by a confirmation card you clicked."""
+
+    def send(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
+        """Send it; returns the sent message's id."""
         ...
 
 

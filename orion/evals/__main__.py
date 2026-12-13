@@ -72,6 +72,7 @@ def main() -> int:
         internet_allowed=lambda: True,
         # Actions only say what they would do: an eval never opens, types, closes or creates anything.
         pretend_actions=True,
+        enabled_abilities={"send_email", "send_reply"},  # pretend mode: a "send" only says it would show a card
     )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder
@@ -94,6 +95,8 @@ def main() -> int:
                 continue
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
+            gatekeeper.enabled_abilities = {"send_email", "send_reply"} if case.sending else set()
+            tools.new_turn()  # as the app does per request: no skill left running from the case before
             tools.selector = selector
             registry.services["mail"].summarize = lambda text, t=tools: read_untrusted(brain, t.masker.mask, text)
             conv = Conversation(
@@ -101,6 +104,7 @@ def main() -> int:
                 tools=tools,
                 mask=tools.masker.mask,  # same masking as the app
                 mail_connected=True,
+                mail_send=case.sending,
                 memory_for=lambda q: [f.text for f in memory.for_question(q)],
             )
             reply, timing = conv.ask(case.input)

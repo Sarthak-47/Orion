@@ -93,6 +93,9 @@ read_folders = []
 # Mail and calendar (read-only): "none", "gmail" (your Gmail and Google Calendar), or "fake" to try
 # ORION on a test inbox and calendar (also: python -m orion --fake-mail).
 # Connecting Gmail: python -m orion --connect-google (it sets mail = "gmail" in data/settings.toml).
+# Sending email: off = drafts only. On = ORION prepares the email and shows it on a confirmation card; it is
+# sent only when you click Send there (never by voice). Optional PIN: python -m orion --set-pin
+send_email = false
 mail = "none"
 
 [power]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -32,6 +33,7 @@ from orion.internet import (
 from orion.quick_commands import Quick
 from orion.quick_commands import match as quick_match
 from orion.safety import ActionRequest, AuditLog, Gatekeeper, Tier, ToolRegistry
+from orion.safety.confirm import CARD_REPLY, CardShown, Confirmations
 from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
@@ -78,6 +80,11 @@ def _ungrounded_place(call: ToolCall, said_by_user: str) -> str:
     if city.lower() in said_by_user.lower() or said_by_user.lower() in city.lower():
         return ""
     return f"The user never named {city!r}. Do not guess a city: ask the user which city they mean."
+
+
+# Tier 2 mail tools: offered to the brain only when the request itself says "send" (Phase 6).
+SEND_TOOLS = frozenset({"send_email", "send_reply"})
+_SAYS_SEND = re.compile(r"\bsend\b", re.IGNORECASE)
 
 
 class GatedTools:
@@ -138,6 +145,8 @@ class GatedTools:
         skills = self._skills()
         if skills is not None and any(skills.find(t or "") for t in texts[:1]):
             wanted.add("use_skill")
+        if not _SAYS_SEND.search(texts[0] or ""):
+            wanted -= SEND_TOOLS  # sending is offered only when your own words say "send"
         return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in wanted)
 
     def _from_content(self, value) -> bool:
@@ -205,6 +214,9 @@ class GatedTools:
             return f"WRONG ARGUMENTS: {call.name} takes {takes}. Call it again with exactly that."
         if result.status == Status.BLOCKED:
             return f"BLOCKED: {result.reason} Tell the user plainly; do not try another way."
+        if result.status == Status.WAITING:
+            # A confirmation card is on screen. The request ends here with a fixed sentence.
+            raise CardShown(result.output)
         if result.status == Status.DENIED:
             return f"NOT CONFIRMED: {result.reason} The action did not happen."
         if result.status == Status.ERROR:
@@ -265,8 +277,19 @@ class OrionApp:
         self.last_active = -1e9
         self.proactive = None  # set below (Phase 5b)
         self.gatekeeper = Gatekeeper(
-            self.registry, self.audit, internet_allowed=lambda: self.internet or self._internet_once
+            self.registry,
+            self.audit,
+            internet_allowed=lambda: self.internet or self._internet_once,
+            enabled_abilities={"send_email", "send_reply"} if cfg.tools.send_email else set(),
         )
+        # Confirmation cards (Phase 6): an outward action waits there for your click.
+        self.on_confirm: Callable[[dict], None] = lambda _card: None
+        self.on_confirm_close: Callable[[str], None] = lambda _card_id: None
+        self.confirmations = Confirmations(
+            self.gatekeeper, show=lambda card: self.on_confirm(card), close=lambda i: self.on_confirm_close(i)
+        )
+        # Attached only where the card can really be shown (ORION's windows): without them nothing is sent.
+        self.gatekeeper.confirmations = None
         self.masker = Masker()
         self.tools = GatedTools(self.gatekeeper, masker=self.masker)
         self.reminders = self.registry.services.get("reminders")
@@ -295,6 +318,7 @@ class OrionApp:
             tools=self.tools,
             mask=self.masker.mask,
             mail_connected="mail" in self.registry.services,
+            mail_send=cfg.tools.send_email,
         )
         mail = self.registry.services.get("mail")
         if mail is not None:
@@ -521,6 +545,12 @@ class OrionApp:
             gone = self.memory.store.remove(int(args[0]))
             self.audit.record("memory_forget", source="viewer", found=gone is not None)
             self.open_memory_viewer()
+        elif what == "confirm_send" and args:
+            pin = str(args[1]) if len(args) > 1 else ""
+            threading.Thread(target=self._confirmed, args=(str(args[0]), pin), daemon=True, name="send").start()
+        elif what == "confirm_cancel" and args:
+            if self.confirmations.cancel(str(args[0])):
+                self.on_note("cancelled: nothing sent")
         elif what == "memory_edit" and self.memory is not None and len(args) == 2:
             text = " ".join(str(args[1]).split())
             refused = self.memory.refusal(text)
@@ -533,6 +563,21 @@ class OrionApp:
             changed = self.memory.store.update(int(args[0]), text)
             self.audit.record("memory_edit", source="viewer", found=changed is not None)
             self.open_memory_viewer()
+
+    def use_confirm_cards(self, show: Callable[[dict], None], close: Callable[[str], None]) -> None:
+        """ORION's windows are up: outward actions can now wait on a confirmation card."""
+        self.on_confirm, self.on_confirm_close = show, close
+        self.gatekeeper.confirmations = self.confirmations
+
+    def _confirmed(self, card_id: str, pin: str) -> None:
+        """Your click on Send. The confirmation module checks everything again, then sends."""
+        outcome = self.confirmations.approve(card_id, pin)
+        again = None if outcome.ok else self.confirmations.card(card_id, outcome.text)
+        if again is not None:  # a wrong PIN with tries left: the card stays, saying so
+            self.on_confirm(again)
+            return
+        self.on_note("sent" if outcome.ok else "not sent")
+        self.say(("Done, sir. " if outcome.ok else "") + outcome.text)
 
     # -- memory ---------------------------------------------------------------------
 
@@ -613,6 +658,9 @@ class OrionApp:
         for attempt in (1, 2):
             try:
                 return self.conv.ask(text, turn_ended_at=turn_ended_at, cancelled=cancelled, speak=speak)
+            except CardShown:
+                self.on_note("check the card")
+                return self._quick_reply(text, CARD_REPLY, start, speak, "confirmation card", remember=True)
             except InternetNeeded:
                 if self._internet_once:
                     return self._quick_reply(text, "Sorry, sir, I couldn't get online for that.", start, speak, "")
@@ -656,6 +704,8 @@ class OrionApp:
         if quick is not None and quick.tool in self.registry:
             try:
                 result = self.tools.run(ToolCall(quick.tool, quick.args), reason=text)
+            except CardShown:
+                return self._quick_reply(text, CARD_REPLY, start, speak, "confirmation card", remember=True)
             except InternetNeeded:
                 # e.g. "search youtube for ..." while the internet is off: ask first, then run it on "yes".
                 self._pending = (text, time.monotonic())
@@ -705,6 +755,8 @@ class OrionApp:
             return self.tools.run(call, reason=f"routine step: {step}")
         except InternetNeeded:
             return "skipped (it needs the internet, which is off)"
+        except CardShown:
+            return "waiting for your click on its confirmation card"
 
     def _quick_reply(
         self, text: str, reply: str, start: float, speak: bool, label: str, remember: bool = False

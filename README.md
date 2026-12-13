@@ -21,7 +21,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 5a: memory.** "Remember that I prefer tea", "what do you know about me?", "forget that", "what did we say about my exam?". Kept in one file on your PC; nothing in an email, a file or on the screen can plant a memory.
 - ✅ **Phase 5b: speaking up at the right moment.** A briefing on your first conversation of the day (or "good morning", "brief me", Ctrl+Alt+G), built from your calendar, mail and reminders without the AI; "meeting in 10 minutes", new urgent mail, break and battery nudges; scheduled checks ("every weekday at 8, check my urgent emails"). Quiet during full-screen apps, calls and your quiet hours. The orb's colour follows the time of day.
 - ✅ **Phase 5c: the Desk, richer cards, memory viewer, skills.** Ctrl+Alt+D or "open the desk": your day, urgent mail, reminders, weather, the PC and memory on one screen; "show me my calendar" opens it as a timeline without the AI; charts and timelines on cards; Ctrl+Alt+M or "open my memory": edit or forget anything, and a diary page per day; skills: "save a skill called exam prep: ..." and "do my exam prep", each skill limited to the tools it declares.
-- Next: **Phase 6**, outward actions with a confirmation card (starting with sending email).
+- ✅ **Phase 6: sending email, only from a confirmation card.** Switched off until you turn it on. "Send an email to ... saying ..." / "send a reply to Priya saying ..." puts the whole email on a card; it goes out only when you click Send (and type your PIN, if you set one). Never by voice, at most 5 an hour, and never in the same request that read an email.
+- Next: **Phase 7**, the movie features (wake word, joining a conversation, drawing on screen).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -101,6 +102,19 @@ ORION tells you things without being asked, but never acts by itself. Settings a
 - **Instant cards:** "show me my calendar" (or "... for tomorrow") and "show my inbox" open their card without the AI.
 - **The memory viewer** (Ctrl+Alt+M, the tray, or "open my memory"): everything ORION remembers, to search, edit or forget (an edit follows the same rules as "remember that ..."). The **Diary** tab has one page per day, written when the day is over and ORION is idle: a short summary for busy days (from your own requests only, by the AI with no tools), a plain list for quiet ones.
 - **Skills:** "save a skill called exam prep: check my urgent emails and tell me which one matters most". ORION picks the tools the skill needs and shows them on a card. "Do my exam prep" then runs it, and only those tools can be used while it runs. Skills are only ever your own (none can be installed, and an email can't create one); they're in `data/skills.json` and in "export everything". "What skills do I have?" / "delete my exam prep skill".
+
+## Sending email (off until you switch it on)
+
+1. In `config/orion.toml`, under `[tools]`, set `send_email = true` (and use Gmail or `--fake-mail`).
+2. Optional: `python -m orion --set-pin` sets a 4 to 8 digit PIN that every card asks for (`--clear-pin` removes it).
+3. Say "send an email to priya@example.com saying the report is done", or "send a reply to Priya saying 10 am works".
+
+ORION shows a **confirmation card** with the recipient, subject and the whole text. Nothing is sent until you click **Send** there. Things to know:
+- Saying "yes, send it" does nothing: only the click counts (voice can come from a TV or another person).
+- The Send button wakes up after a moment and is never pressed by Enter. A card works once and expires after 5 minutes; **Esc** or **Cancel** throws it away. The kill switch cancels every waiting card.
+- The card warns you when the address was taken from an email (you said a name), or the text has a link or a phone/card/ID number.
+- One recipient at a time, at most 5 emails an hour, never a reply to an email that looks like a scam, and never in the same request that read an email.
+- Saying "draft ..." still only saves a draft.
 
 ## Connect your Gmail
 

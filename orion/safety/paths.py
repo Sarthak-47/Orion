@@ -114,6 +114,48 @@ def resolve(path: Path) -> Path:
     return Path(os.path.realpath(path))
 
 
+# Places ORION never writes to (rule 11): things there run by themselves or change how Windows works.
+_NEVER_WRITE_PARTS = (
+    ("microsoft", "windows", "start menu"),  # Start menu and the Startup folder
+    ("windowspowershell",),  # PowerShell profiles (run at every start)
+    ("powershell",),
+)
+_NEVER_WRITE_ROOTS = ("windows", "program files", "program files (x86)", "programdata")
+# Files that run when opened: never written by ORION, wherever.
+RUNNABLE_SUFFIXES = frozenset(
+    {".exe", ".bat", ".cmd", ".com", ".ps1", ".psm1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".msi",
+     ".scr", ".reg", ".lnk", ".url", ".dll", ".hta", ".pif", ".cpl", ".inf"}
+)  # fmt: skip
+
+
+def check_write(path: Path | str, allowed_roots: Iterable[Path], protected: Iterable[Path] = ()) -> Verdict:
+    """SAFE if ORION may create this file: inside an allowed folder, not a runnable file, not a secret,
+    never in startup or system places, and never in ORION's own data or config."""
+    raw = Path(os.path.abspath(Path(path).expanduser()))
+    if raw.suffix.lower() in RUNNABLE_SUFFIXES:
+        return Verdict.block(f"ORION never writes {raw.suffix} files: they can run programs.")
+    real = resolve(raw.parent) / raw.name
+    for candidate in (raw, real):
+        why = secret_reason(candidate)
+        if why:
+            return Verdict.block(f"Blocked: {why}.")
+        parts = _parts(candidate)
+        if len(parts) > 1 and parts[1] in _NEVER_WRITE_ROOTS:
+            return Verdict.block("Blocked: ORION never writes into Windows or program folders.")
+        for marker in _NEVER_WRITE_PARTS:
+            n = len(marker)
+            if any(tuple(parts[i : i + n]) == marker for i in range(len(parts) - n + 1)):
+                return Verdict.block("Blocked: ORION never writes to startup places or PowerShell profiles.")
+    for place in protected:
+        place = resolve(Path(place))
+        if is_inside(raw, place) or is_inside(real, place):
+            return Verdict.block("Blocked: that is ORION's own data or settings.")
+    roots = [resolve(Path(r)) for r in allowed_roots]
+    if not any(is_inside(raw, r) for r in roots) or not any(is_inside(real, r) for r in roots):
+        return Verdict.block("ORION only writes new files into its own output folder.")
+    return Verdict.safe()
+
+
 def check_read(path: Path | str, allowed_roots: Iterable[Path], protected: Iterable[Path] = ()) -> Verdict:
     """SAFE if ORION may read this file or folder, otherwise BLOCK with a reason."""
     raw = Path(os.path.abspath(Path(path).expanduser()))

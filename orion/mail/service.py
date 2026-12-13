@@ -1,7 +1,9 @@
 """Mail and calendar tools over any source (the fake inbox, or Gmail and Google Calendar).
 
-Reading, plus two small actions: saving a draft (never sending) and adding a tentative event to your own
-calendar (inviting no one). Lists and results also go on screen as answer cards (orion.cards).
+Reading, plus two small actions: saving a draft and adding a tentative event to your own calendar
+(inviting no one). Sending (Phase 6, off unless switched on) only *prepares* the email: it goes out
+when you click Send on its confirmation card (orion.safety.confirm). Lists and results also go on
+screen as answer cards (orion.cards).
 
 Safety:
 - Everything in an email was written by a stranger. Lists show only short lines; one email's body is
@@ -269,6 +271,62 @@ class MailService:
             f"Saved as a draft, NOT sent: to {address}, subject '{subject}'. "
             "Tell the user it's in their Drafts to check and send themselves."
         )
+
+    # -- sending: prepared here, sent only from a confirmation card you click --------------------------
+
+    @_reports_problems
+    def send_email(self, to: str, subject: str, text: str):
+        """Send a new email. ORION shows it on a confirmation card first; it goes out only when the user
+        clicks Send there. `to`: exactly the email address or the name the user said."""
+        if str(to).count("@") > 1 or re.search(r"[,;]| and ", str(to)):
+            return "ORION sends to one person at a time. Ask the user who it's for."
+        address = self._address_for(to)
+        if address is None:
+            return f"I don't know the email address for {to!r}. Ask the user to say or spell it."
+        warnings = []
+        if address.lower() not in str(to).lower():
+            sender = next((m.sender for m in self.source.messages() if m.address == address), "an email")
+            warnings.append(f"You said '{to}': this address was taken from an email from {sender}. Check it's right.")
+        subject = " ".join(str(subject).split())[:150] or "(no subject)"
+        return self._proposal(address, address, subject, text, None, warnings)
+
+    @_reports_problems
+    def send_reply(self, which: str, text: str):
+        """Send a reply to one email. ORION shows it on a confirmation card first; it goes out only when the
+        user clicks Send there. `which`: words from the sender or subject the user named, or a number."""
+        email = self._find(which)
+        if email is None:
+            return f"No email matches {which!r}. Check the inbox first and use a number from that list."
+        if is_suspicious(email):
+            return "That email looks like a scam, so ORION won't reply to it. Tell the user so."
+        subject = email.subject if email.subject.lower().startswith("re:") else f"Re: {email.subject}"
+        return self._proposal(f"{email.sender} <{email.address}>", email.address, subject, text, email, [])
+
+    def _proposal(self, shown_to: str, address: str, subject: str, text: str, reply_to: Email | None, warnings):
+        from orion.safety.confirm import Proposal
+        from orion.safety.masking import Masker
+
+        body = _draft_text(text)
+        if not body:
+            return "Say what the email should say."
+        sender = getattr(self.source, "send", None)
+        if sender is None:
+            return "This mailbox can't send email."
+        if Masker().mask(body) != body:
+            warnings.append("The text contains a phone, card, OTP or ID number.")
+        if _LINK.search(body):
+            warnings.append("The text contains a link.")
+
+        def send() -> str:
+            sender(address, subject, body, reply_to=reply_to)
+            self._card("text", "Email sent", [f"To {shown_to}", subject, body])
+            return f"Sent to {shown_to}: '{subject}'."
+
+        fields = (("To", shown_to), ("Subject", subject))
+        if reply_to is not None:
+            fields += (("Replying to", f"{reply_to.sender}: {reply_to.subject}"),)
+        title = "Send this reply?" if reply_to is not None else "Send this email?"
+        return Proposal(title=title, fields=fields, body=body, execute=send, warnings=tuple(warnings))
 
     def _address_for(self, to: str) -> str | None:
         to = str(to).strip().strip("<>")

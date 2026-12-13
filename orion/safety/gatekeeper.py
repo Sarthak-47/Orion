@@ -2,7 +2,9 @@
 
     Tier 0 (READ)     -> SAFE: runs right away
     Tier 1 (LOCAL)    -> SAFE: runs right away, logged
-    Tier 2 (OUTWARD)  -> ASK: runs only if the user confirms (click or PIN, never voice alone)
+    Tier 2 (OUTWARD)  -> ASK: the tool only prepares a proposal; it runs when you click its
+                         confirmation card (and type your PIN, if set). Never by voice alone.
+                         See orion.safety.confirm.
     Tier 3 (NEVER)    -> BLOCK: always refused
 
 Also blocked: unknown tools, unexpected arguments, abilities that are switched
@@ -53,6 +55,7 @@ class Status(StrEnum):
     DRY_RUN = "dry_run"
     BLOCKED = "blocked"
     DENIED = "denied"  # needed confirmation and did not get it
+    WAITING = "waiting"  # a confirmation card is on screen; nothing happens until you click it
     ERROR = "error"
 
 
@@ -87,6 +90,7 @@ class Gatekeeper:
         enabled_abilities: set[str] | None = None,
         internet_allowed: Callable[[], bool] = lambda: False,
         pretend_actions: bool = False,
+        confirmations=None,
     ) -> None:
         self.registry = registry
         self.audit = audit
@@ -98,6 +102,8 @@ class Gatekeeper:
         # Pretend mode (evals, tests): every action (Tier 1+) only says what it would do; reading still runs.
         self.pretend_actions = pretend_actions
         self._halted = threading.Event()
+        # The confirmation cards (orion.safety.confirm.Confirmations); without them nothing outward ever runs.
+        self.confirmations = confirmations
 
     # -- kill switch -------------------------------------------------------
 
@@ -105,6 +111,8 @@ class Gatekeeper:
         """Kill switch: refuse every action until resume()."""
         self._halted.set()
         self.audit.record("kill_switch", on=True)
+        if self.confirmations is not None:
+            self.confirmations.cancel_all("kill switch")
 
     def resume(self) -> None:
         self._halted.clear()
@@ -188,6 +196,9 @@ class Gatekeeper:
         if verdict.level == Level.BLOCK or tool is None:
             return ActionResult(Status.BLOCKED, reason=verdict.reason)
 
+        if verdict.level == Level.ASK and tool.tier == Tier.OUTWARD and tool.prepares:
+            return self._propose(request, tool, verdict.reason, logged_args)
+
         if verdict.level == Level.ASK:
             confirmed = bool(self.confirmer(request, tool, verdict.reason))
             self.audit.record("confirm", tool=tool.name, confirmed=confirmed)
@@ -210,6 +221,30 @@ class Gatekeeper:
             return ActionResult(Status.ERROR, reason=f"{tool.name} failed: {exc}")
         self.audit.record("done", tool=tool.name)
         return ActionResult(Status.DONE, output=output)
+
+    def _propose(self, request: ActionRequest, tool: Tool, reason: str, logged_args: dict) -> ActionResult:
+        """Tier 2: prepare exactly what would happen and put it on a confirmation card. Nothing runs here."""
+        from orion.safety.confirm import Proposal
+
+        try:
+            prepared = tool.func(**request.args)
+        except Exception as exc:
+            self.audit.record("error", tool=tool.name, error=f"{type(exc).__name__}: {exc}")
+            return ActionResult(Status.ERROR, reason=f"{tool.name} failed: {exc}")
+        if isinstance(prepared, str):  # a problem to report ("no such email"); nothing happened
+            return ActionResult(Status.DONE, output=prepared)
+        if not isinstance(prepared, Proposal):
+            return ActionResult(Status.ERROR, reason=f"{tool.name} didn't prepare anything to confirm.")
+        if tool.dry_run or self.pretend_actions:
+            self.audit.record("dry_run", tool=tool.name, args=logged_args)
+            return ActionResult(
+                Status.DRY_RUN, output=f"Would show a confirmation card: {prepared.summary()} (pretend mode)."
+            )
+        if self.confirmations is None:
+            self.audit.record("confirm", tool=tool.name, confirmed=False, why="no confirmation cards")
+            return ActionResult(Status.DENIED, reason="Confirmation cards aren't available here, so nothing happened.")
+        pending = self.confirmations.open(request, tool, prepared, reason)
+        return ActionResult(Status.WAITING, output=pending.id, reason=reason)
 
 
 def _asked_for(tool: Tool, request: ActionRequest) -> bool:

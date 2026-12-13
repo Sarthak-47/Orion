@@ -99,13 +99,21 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "Use save_routine, run_routine, list_routines or delete_routine for this.",
     ),
     (
+        # "send" without "draft": the user wants it sent (only offered when sending is switched on).
+        re.compile(r"^(?!.*\bdraft).*\bsend\b.{0,40}\b(e-?mail|mail|reply|message|to|saying)\b", re.I),
+        "Sending: the user said SEND. For a new email call send_email to='<the address or name they said>' "
+        "subject='<short>' text='<the email>'; to answer someone's email call send_reply which='<sender or "
+        "subject words>' text='<the reply>' (no need to read it first, unless the user asks to read it). "
+        "Not a draft. It goes on a confirmation card the user clicks; it is not sent yet.",
+    ),
+    (
         re.compile(
             r"\b(reply|respond|answer|write back|draft|compose)\b|\b(write|send)\b.{0,30}\b(e-?mail|mail)\b",
             re.IGNORECASE,
         ),
         "Drafts: draft_reply which='<the sender or subject words>' text='<the reply>' answers an email (no need "
-        "to read it first); draft_email to/subject/text writes a new one. Both only SAVE A DRAFT, never send: "
-        "say it's in their Drafts to check and send.",
+        "to read it first, unless the user asks to read it); draft_email to/subject/text writes a new one. "
+        "Both only SAVE A DRAFT: say it's in their Drafts to check and send.",
     ),
     (
         re.compile(
@@ -187,7 +195,7 @@ _TOOL_NAMES = re.compile(
     r"|type_text|open_website|search|save_routine|run_routine|list_routines|delete_routine|create_document|save_skill|use_skill|list_skills|delete_skill"
     r"|volume_status|volume_up|volume_down|set_volume|mute|unmute"
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
-    r"|draft_reply|draft_email|add_tentative_event|remember|forget|memories|recall|export_everything)\b"
+    r"|draft_reply|draft_email|send_email|send_reply|add_tentative_event|remember|forget|memories|recall|export_everything)\b"
 )
 
 
@@ -251,6 +259,8 @@ def tool_hints(user_text: str, available: set[str]) -> str:
         needed = _TOOL_NAMES.findall(hint)
         if pattern.search(user_text) and any(n in available for n in needed):
             out.append(hint)
+    if out and out[0].startswith("Sending:"):
+        out = [h for h in out if not h.startswith("Drafts:")]  # they said send: no draft hint muddling it
     if ONE_EMAIL_HINT in out and MAIL_HINT in out:
         out.remove(MAIL_HINT)  # one named email: go straight to it, not to the inbox list
     return " ".join(out)

@@ -56,6 +56,9 @@ class Tool:
     owner_only: bool = False
     # Help text for each argument, shown to the brain.
     param_docs: dict[str, str] = field(default_factory=dict)
+    # Tier 2 (Phase 6): the function only prepares a Proposal (orion.safety.confirm) and never acts itself;
+    # the action runs from the confirmation card you click. Tier 2 tools without this are confirmed first.
+    prepares: bool = False
 
     def schema(self) -> dict[str, Any]:
         """The tool as the brain sees it (Ollama / OpenAI function-calling format)."""
@@ -126,6 +129,7 @@ class ToolRegistry:
         after_stranger_if: str = "",
         owner_only: bool = False,
         param_docs: dict[str, str] | None = None,
+        prepares: bool = False,
     ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
         """Decorator: `@registry.tool(Tier.READ, description="...")`."""
 
@@ -149,6 +153,7 @@ class ToolRegistry:
                     owner_only=owner_only,
                     stranger_content=stranger_content,
                     param_docs=dict(param_docs or {}),
+                    prepares=prepares,
                 )
             )
             return func

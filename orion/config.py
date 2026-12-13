@@ -120,6 +120,9 @@ class ToolsConfig:
     # Mail and calendar (read-only): "none", "gmail" (your Gmail and Google Calendar; sign in with
     # `python -m orion --connect-google`), or "fake" (a test inbox; also `python -m orion --fake-mail`).
     mail: str = "none"
+    # Sending email (Phase 6). Off: ORION only saves drafts. On: it can prepare an email or reply, which goes
+    # out only when you click Send on its confirmation card (with your PIN, if set; at most 5 an hour).
+    send_email: bool = False
 
 
 @dataclass

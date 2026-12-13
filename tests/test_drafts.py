@@ -280,13 +280,14 @@ def google(tmp_path):
     return rec, auth
 
 
-def test_orion_can_never_send(google):
+def test_gmail_sends_only_from_a_clicked_card(google):
     rec, auth = google
     for url in (f"{g.GMAIL}/messages/send", f"{g.GMAIL}/drafts/send", f"{g.GMAIL}/messages", f"{g.GMAIL}/settings"):
         with pytest.raises(GoogleUnavailable):
             auth.post(url, {"raw": "x"})
+    with pytest.raises(GoogleUnavailable, match="confirmation card"):
+        GmailSource(auth).send("priya@example.com", "Hi", "Hello")  # no card was clicked
     assert rec.calls == []
-    assert not hasattr(GmailSource, "send")
 
 
 def test_gmail_reply_draft_is_threaded(google):

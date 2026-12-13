@@ -40,7 +40,9 @@ from orion.secrets import load_secret, save_secret
 CLIENT_FILE = DATA / "google_client.json"  # the OAuth client you download from Google Cloud (Desktop app)
 TOKEN_FILE = DATA / "google_login.bin"  # encrypted
 GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
-GMAIL_DRAFTS = "https://www.googleapis.com/auth/gmail.compose"  # the narrowest scope that can save drafts
+# The narrowest scope that can save drafts. It can also send, which ORION does only after your click on a
+# confirmation card (and only with sending switched on in config/orion.toml).
+GMAIL_DRAFTS = "https://www.googleapis.com/auth/gmail.compose"
 CALENDAR_READ = "https://www.googleapis.com/auth/calendar.readonly"
 CALENDAR_OWN_EVENTS = "https://www.googleapis.com/auth/calendar.events.owned"  # events on your own calendars only
 SCOPES = (GMAIL_READ, GMAIL_DRAFTS, CALENDAR_READ, CALENDAR_OWN_EVENTS)
@@ -61,7 +63,8 @@ WRITES = {
 }
 CONNECTED = "connected"  # status line marker: everything allowed, nothing to do
 READ_ONLY_LOGIN = "connected for reading only, sign in again to allow drafts and events"
-NO_SEND = "ORION never sends email: it only saves drafts for you to send yourself."
+NO_SEND = "ORION sends email only from a confirmation card you click."
+SEND_URL = f"{GMAIL}/messages/send"
 
 LOGIN_NEEDED = "ORION isn't signed in to Google. Run: python -m orion --connect-google"
 LOGIN_EXPIRED = (
@@ -205,6 +208,23 @@ class GoogleAuth:
             raise GoogleUnavailable(f"Google said no (403) to {WRITES[url]}. Sign in again and tick every box.")
         if r.status_code not in (200, 201):
             raise GoogleUnavailable(f"Google answered {r.status_code} to {WRITES[url]}.")
+        return r.json()
+
+    def send_message(self, body: dict) -> dict:
+        """Send an email: only from inside a confirmation card you clicked (orion.safety.confirm)."""
+        from orion.safety.confirm import inside_clicked_card
+
+        if not inside_clicked_card():
+            raise GoogleUnavailable(NO_SEND)
+        headers = {"Authorization": f"Bearer {self.access_token()}"}
+        try:
+            r = self.http.post(SEND_URL, json=body, headers=headers)
+        except httpx.HTTPError as exc:
+            raise GoogleUnavailable(f"Couldn't reach Google: {exc}") from exc
+        if r.status_code == 403:
+            raise GoogleUnavailable("Google said no (403) to sending. Sign in again and tick every box.")
+        if r.status_code not in (200, 201):
+            raise GoogleUnavailable(f"Google answered {r.status_code} to sending.")
         return r.json()
 
     def get(self, url: str, params: dict | list | None = None) -> dict:
@@ -430,18 +450,28 @@ class GmailSource:
     def save_draft(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
         """Save a draft in Gmail's Drafts. Never sent: you review and send it yourself."""
         self.auth.need_scope(GMAIL_DRAFTS, "save drafts")
-        message = EmailMessage()
-        message["To"] = to
-        message["Subject"] = subject
-        if reply_to is not None and reply_to.message_id:
-            message["In-Reply-To"] = reply_to.message_id
-            message["References"] = reply_to.message_id
-        message.set_content(body)
-        raw = base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
-        draft: dict = {"message": {"raw": raw}}
-        if reply_to is not None and reply_to.thread_id:
-            draft["message"]["threadId"] = reply_to.thread_id
-        return self.auth.post(f"{GMAIL}/drafts", draft).get("id", "")
+        return self.auth.post(f"{GMAIL}/drafts", {"message": _raw_message(to, subject, body, reply_to)}).get("id", "")
+
+    def send(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
+        """Send an email. Only ever called from a confirmation card you clicked (orion.safety.confirm)."""
+        self.auth.need_scope(GMAIL_DRAFTS, "send email")
+        return self.auth.send_message(_raw_message(to, subject, body, reply_to)).get("id", "")
+
+
+def _raw_message(to: str, subject: str, body: str, reply_to: Email | None) -> dict:
+    """A plain-text email in Gmail's API form (in the same conversation when it's a reply)."""
+    message = EmailMessage()
+    message["To"] = to
+    message["Subject"] = subject
+    if reply_to is not None and reply_to.message_id:
+        message["In-Reply-To"] = reply_to.message_id
+        message["References"] = reply_to.message_id
+    message.set_content(body)
+    raw = base64.urlsafe_b64encode(message.as_bytes()).decode().rstrip("=")
+    out: dict = {"raw": raw}
+    if reply_to is not None and reply_to.thread_id:
+        out["threadId"] = reply_to.thread_id
+    return out
 
 
 # -- Google Calendar --------------------------------------------------------------------------

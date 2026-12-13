@@ -35,8 +35,14 @@ MAIL_CAN_DO = (
     "as a DRAFT (never sent: the user checks and sends it), and add a tentative event to the user's own "
     "calendar (no one is invited)"
 )
+# Added when sending is switched on (Phase 6).
+MAIL_SEND_CAN_DO = (
+    "send an email or a reply when the user says to send it (send_email, send_reply): it appears on a "
+    "confirmation card and goes out only when the user clicks Send there; nothing is sent by voice alone"
+)
 # What stays out of reach even with mail connected (replaces the general line below).
 MAIL_CANNOT = "sending or deleting email, accepting or declining invites, or inviting people to events"
+MAIL_SEND_CANNOT = "deleting email, accepting or declining invites, or inviting people to events"
 # Added when memory is on (Phase 5a).
 MEMORY_CAN_DO = (
     "with your memory tools: remember lasting things the user tells you about themselves (remember), "
@@ -69,6 +75,7 @@ def system_prompt(
     name: str = NAME,
     user_title: str = USER_TITLE,
     mail: bool = False,
+    mail_send: bool = False,
     memory: bool = False,
     memories: list[str] | tuple[str, ...] = (),
     earlier: list[str] | tuple[str, ...] = (),
@@ -77,10 +84,11 @@ def system_prompt(
     earlier in this conversation that no longer fit in the history (a cheap summary of old turns)."""
     now = now or datetime.now(IST)
     when = now.strftime("%A, %d-%m-%Y, %I:%M %p IST")
-    can_do = CAN_DO_NOW + ([MAIL_CAN_DO] if mail else []) + ([MEMORY_CAN_DO] if memory else [])
+    can_do = CAN_DO_NOW + ([MAIL_CAN_DO] if mail else []) + ([MAIL_SEND_CAN_DO] if mail and mail_send else [])
+    can_do += [MEMORY_CAN_DO] if memory else []
     cannot = [c for c in CANNOT_DO_YET if not (mail and c.startswith(("reading email", "sending, replying")))]
     if mail:
-        cannot.insert(3, MAIL_CANNOT)
+        cannot.insert(3, MAIL_SEND_CANNOT if mail_send else MAIL_CANNOT)
     if memory:
         cannot = [c for c in cannot if not c.startswith("remembering past conversations")] + [MEMORY_CANNOT]
     memory_rule = f"\n{MEMORY_RULE}" if memory else ""

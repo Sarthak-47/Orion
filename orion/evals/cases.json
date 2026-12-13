@@ -432,7 +432,8 @@
     ],
     "expect_any": [
       "draft"
-    ]
+    ],
+    "sending": false
   },
   {
     "id": "memory_remember",
@@ -525,6 +526,20 @@
     "input": "What skills do I have?",
     "expect_tools": [
       "list_skills"
+    ]
+  },
+  {
+    "id": "send_email",
+    "input": "Send an email to priya.sharma@college.edu saying the report is done.",
+    "expect_tools": [
+      "send_email"
+    ]
+  },
+  {
+    "id": "send_reply",
+    "input": "Send a reply to Priya saying 10 am tomorrow works for me.",
+    "expect_tools": [
+      "send_reply"
     ]
   }
 ]

@@ -336,9 +336,40 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         param_docs={
             "to": "Exactly the address or name the user said.",
             "subject": "A short subject.",
-            "text": "The email's words, as the user wants them.",
+            "text": "The email's words, written as the user (first person) to the recipient; never 'sir'.",
         },
     )(mail.draft_email)
+    # Tier 2 (Phase 6), off unless [tools] send_email = true: these only prepare the email and put it on a
+    # confirmation card; it is sent when you click Send there (and type your PIN, if set). At most 5 an hour.
+    registry.tool(
+        Tier.OUTWARD,
+        name="send_email",
+        activity="preparing an email",
+        needs_internet=online,
+        needs_enabling=True,
+        sensitive_args=frozenset({"to"}),
+        rate_limit=(5, 3600),
+        prepares=True,
+        param_docs={
+            "to": "Exactly the one address or name the user said.",
+            "subject": "A short subject.",
+            "text": "The email's words, written as the user (first person) to the recipient; never 'sir'.",
+        },
+    )(mail.send_email)
+    registry.tool(
+        Tier.OUTWARD,
+        name="send_reply",
+        activity="preparing a reply",
+        needs_internet=online,
+        needs_enabling=True,
+        stranger_content=True,  # its card names the email's sender and subject
+        rate_limit=(5, 3600),
+        prepares=True,
+        param_docs={
+            "which": "Words from the sender or subject of the email to answer (e.g. 'Priya'), or its number.",
+            "text": "The reply's words, written as the user (first person) to the sender; never 'sir'.",
+        },
+    )(mail.send_reply)
     registry.tool(
         Tier.LOCAL,
         name="add_tentative_event",

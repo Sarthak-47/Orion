@@ -41,7 +41,8 @@ class FakeInbox:
     def __init__(self, path: Path = FAKE_DATA, clock: Callable[[], datetime] = _now) -> None:
         self._raw = _load(path)["emails"]
         self._clock = clock
-        self.drafts: list[dict] = []  # never sent anywhere: there is nowhere to send to
+        self.drafts: list[dict] = []
+        self.sent: list[dict] = []  # "sent" emails stay here: the fake inbox can't reach anyone
 
     def save_draft(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
         draft_id = f"d{len(self.drafts) + 1:02d}"
@@ -49,6 +50,17 @@ class FakeInbox:
             {"id": draft_id, "to": to, "subject": subject, "body": body, "reply_to": reply_to.id if reply_to else ""}
         )
         return draft_id
+
+    def send(self, to: str, subject: str, body: str, reply_to: Email | None = None) -> str:
+        from orion.safety.confirm import inside_clicked_card
+
+        if not inside_clicked_card():  # same rule as Gmail: only from a card you clicked
+            raise PermissionError("Sending happens only from a confirmation card you click.")
+        sent_id = f"s{len(self.sent) + 1:02d}"
+        self.sent.append(
+            {"id": sent_id, "to": to, "subject": subject, "body": body, "reply_to": reply_to.id if reply_to else ""}
+        )
+        return sent_id
 
     def messages(self, limit: int = 50) -> list[Email]:
         today = self._clock().date()

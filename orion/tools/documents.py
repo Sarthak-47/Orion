@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from orion.paths import OUTPUT
+from orion.safety.paths import check_write
+from orion.safety.tiers import Level
 
 MAX_CHARS = 20_000
 KINDS = {"pptx": "pptx", "powerpoint": "pptx", "ppt": "pptx", "slides": "pptx", "presentation": "pptx",
@@ -162,6 +164,9 @@ class Documents:
         sections = parse(content)
         self.folder.mkdir(parents=True, exist_ok=True)
         path = unique_path(self.folder, safe_name(title), ext)
+        allowed = check_write(path, [self.folder])
+        if allowed.level != Level.SAFE:  # the output folder itself was pointed somewhere it mustn't be
+            return allowed.reason
         WRITERS[ext](path, title.strip() or "Document", sections)
         self._open(path)
         n = len(sections)

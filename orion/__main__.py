@@ -426,10 +426,30 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     app.on_card = ui.show_card
     app.on_desk = ui.show_desk
     app.on_memory_view = ui.show_memory
+    app.use_confirm_cards(ui.show_confirm, ui.close_confirm)
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=ui.presence, ui=ui, events=events))
     finally:
         quit_now.set()
+
+
+def _pin_command(set_it: bool) -> int:
+    """Set or remove the PIN asked on confirmation cards (typed hidden, twice; only a hash is kept)."""
+    from getpass import getpass
+
+    from orion.safety.confirm import Pin
+
+    pin = Pin()
+    if not set_it:
+        print(pin.clear())
+        return 0
+    first = getpass("New PIN (4 to 8 digits, hidden): ")
+    if getpass("Same PIN again: ") != first:
+        print("The two PINs differ. Nothing changed.")
+        return 1
+    result = pin.set(first)
+    print(result)
+    return 0 if result.startswith("PIN set") else 1
 
 
 def _memory_command(export: bool) -> int:
@@ -492,7 +512,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--delete-memory", action="store_true", help="delete every memory and past conversation")
     parser.add_argument("--connect-google", action="store_true", help="sign in to Gmail + Calendar (read-only)")
     parser.add_argument("--disconnect-google", action="store_true", help="sign out of Google and delete the login")
+    parser.add_argument("--set-pin", action="store_true", help="set a PIN that every confirmation card asks for")
+    parser.add_argument("--clear-pin", action="store_true", help="remove the confirmation PIN")
     args = parser.parse_args(argv)
+    if args.set_pin or args.clear_pin:
+        return _pin_command(set_it=args.set_pin)
 
     cfg = load_config()
     if args.export or args.delete_memory:

@@ -59,6 +59,14 @@ def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str
         show = commands.get("show_desk" if kind == "desk" else "show_memory")
         if show is not None:
             show(msg[1])
+    elif kind == "confirm":
+        show = commands.get("show_confirm")
+        if show is not None:
+            show(msg[1])
+    elif kind == "confirm_close":
+        close = commands.get("close_confirm")
+        if close is not None:
+            close(msg[1])
     elif kind == "card":
         show = commands.get("show_card")
         if show is not None:
@@ -130,6 +138,8 @@ def run_windows(conn, cfg) -> None:
         "clear_cards": ui.clear_cards,
         "show_desk": ui.show_desk,
         "show_memory": ui.show_memory,
+        "show_confirm": ui.show_confirm,
+        "close_confirm": ui.close_confirm,
     }
 
     def listen() -> None:

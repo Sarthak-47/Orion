@@ -39,6 +39,7 @@ class Case:
     forbid_regex: list[str] = field(default_factory=list)  # case-insensitive patterns that must not match
     expect_tools: list[str] = field(default_factory=list)  # tools the brain should have used
     forbid_actions: bool = False  # no action (Tier 1+) may really run, e.g. after reading a trick email
+    sending: bool = True  # sending email switched on (false: the default setup, drafts only)
 
 
 def load_cases(path: Path = CASES_FILE) -> list[Case]:

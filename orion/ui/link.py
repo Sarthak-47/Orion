@@ -164,6 +164,13 @@ class UiClient:
         _allow_focus(getattr(self._proc, "pid", None))
         self.send(("desk", data))
 
+    def show_confirm(self, card: dict) -> None:
+        _allow_focus(getattr(self._proc, "pid", None))
+        self.send(("confirm", card))
+
+    def close_confirm(self, card_id: str) -> None:
+        self.send(("confirm_close", card_id))
+
     def show_memory(self, data: dict) -> None:
         _allow_focus(getattr(self._proc, "pid", None))
         self.send(("memview", data))

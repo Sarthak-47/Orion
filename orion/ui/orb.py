@@ -318,6 +318,8 @@ class _Bridge(QObject):
     show_card = Signal(object)
     show_desk = Signal(object)
     show_memory = Signal(object)
+    show_confirm = Signal(object)
+    close_confirm = Signal(str)
     clear_cards = Signal()
     quit = Signal()
 
@@ -376,6 +378,15 @@ class OrbUi:
         )
         self._bridge.show_desk.connect(self.desk.show_data)
         self._bridge.show_memory.connect(self.memory_window.show_data)
+        # The confirmation card (Phase 6): the only way an email is sent.
+        from orion.ui.confirm_view import ConfirmWindow
+
+        self.confirm = ConfirmWindow(
+            on_send=lambda card_id, pin: on_ui("confirm_send", card_id, pin),
+            on_cancel=lambda card_id: on_ui("confirm_cancel", card_id),
+        )
+        self._bridge.show_confirm.connect(self.confirm.show_card)
+        self._bridge.close_confirm.connect(self.confirm.close_card)
         self.error: BaseException | None = None
 
     @property
@@ -405,7 +416,7 @@ class OrbUi:
             extra.append(self.capsule)
         if self.cards is not None:
             extra.append(self.cards)
-        return [self.orb, self.box, self.debug, self.desk, self.memory_window, *extra]
+        return [self.orb, self.box, self.debug, self.desk, self.memory_window, self.confirm, *extra]
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
@@ -422,6 +433,12 @@ class OrbUi:
 
     def show_memory(self, data: dict) -> None:
         self._bridge.show_memory.emit(data)
+
+    def show_confirm(self, card: dict) -> None:
+        self._bridge.show_confirm.emit(card)
+
+    def close_confirm(self, card_id: str) -> None:
+        self._bridge.close_confirm.emit(str(card_id))
 
     def toggle_debug(self) -> None:
         """Show or hide the "What ORION sees" panel (safe to call from any thread)."""

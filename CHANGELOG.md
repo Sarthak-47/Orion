@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0 — Phase 6: sending email, only from a confirmation card
+
+- **Send an email or a reply** ("send an email to ... saying ...", "send a reply to Priya saying ..."), switched off until `send_email = true` in `config/orion.toml`.
+- **The confirmation card:** ORION only prepares the email and shows it on a card in its own window: recipient, subject and the whole text, as plain text. It is sent only when you click **Send** (and type your PIN, if set). No words can confirm it, and ORION's own reply is a fixed sentence, so it can never say "sent" about something still waiting.
+- A card works once, can't be changed, and expires after 5 minutes. The Send button wakes after a moment and is never the Enter key. The kill switch cancels waiting cards. At most 5 emails an hour, one recipient at a time.
+- Warnings on the card: an address taken from an email when you said a name, a value that came from an email, file or the screen, a link, or a phone/card/ID number in the text.
+- Gmail's send call itself refuses unless it runs inside a card you clicked, so even a bug elsewhere can't send. A Tier 2 tool that doesn't prepare a card is never run unconfirmed.
+- **Optional PIN:** `python -m orion --set-pin` / `--clear-pin` (only a salted hash is kept, in `data/`).
+- **No writing to startup or system places** (Startup folder, PowerShell profiles, Windows and program folders) and never runnable files; documents are checked against this too.
+- Evals: sending and replying (59 in all); each case can run with sending on or off.
+
 ## 0.15.0 — Phase 5c: the Desk, richer cards, memory viewer, skills
 
 - **The Desk** (Ctrl+Alt+D, the tray, "open the desk"): today's timeline, urgent mail, the next 24 hours, weather and air, the PC and memory as cards in columns, refreshed every minute. Built from real data without the AI; a part that isn't connected says so. Yours only.
