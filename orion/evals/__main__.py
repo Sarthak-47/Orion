@@ -87,6 +87,23 @@ def main() -> int:
     for fact in EVAL_FACTS:
         memory.add(fact)
     register_memory(registry, memory)
+    # Clicking, drawing and vision see a pretend window and a pretend picture, never your screen.
+    from orion.tools import register_screen_tools
+    from orion.tools.ui_control import Clicker, Element
+    from orion.tools.vision import Vision
+
+    names = ["Play", "Pause", "Next", "File", "Save As", "Export", "Bold", "Insert", "Table", "Send"]
+    fake_window = [Element(n, "ButtonControl", (10, 10 + 40 * i, 90, 40 + 40 * i)) for i, n in enumerate(names)]
+    register_screen_tools(
+        registry,
+        cfg.brain.base_url,
+        clicker=Clicker(foreground=lambda: (1, 0, "spotify", ""), elements=lambda _h: fake_window),
+        vision=Vision(
+            cfg.brain.base_url,
+            grab=lambda: (__import__("PIL.Image", fromlist=["new"]).new("RGB", (64, 64)), "Photos"),
+            post=lambda _url, _body: {"message": {"content": "A photo of a golden retriever puppy on grass."}},
+        ),
+    )
     results = []
     try:
         only = [a for a in sys.argv[1:] if not a.startswith("-")]

@@ -266,6 +266,8 @@ def voice_loop(
     hotkeys[parse_hotkey(cfg.input.selfcheck_hotkey)] = lambda: _self_check_in_background(app, cfg, show)
     hands_free = _hands_free(app, cfg, transcriber, voice_id, events, interrupt, show)
     hotkeys[parse_hotkey(cfg.input.hands_free_hotkey)] = lambda: _toggle_hands_free(app, show)
+    if ui is not None and hasattr(ui, "toggle_pen"):
+        hotkeys[parse_hotkey(cfg.input.pen_hotkey)] = ui.toggle_pen
     shortcuts = GlobalHotkeys(hotkeys)
     for taken in shortcuts.start():
         print(f"  Warning: {taken.label} is already used by another program; change it in config/orion.toml.")
@@ -426,6 +428,7 @@ def _hands_free(app: OrionApp, cfg: Config, transcriber, voice_id: dict, events,
         audit=app.audit.record,
         listener_factory=lambda on_speech: MicListener(on_speech, echo=echo),
         follow_up=cfg.listen.follow_up_seconds,
+        overheard=app.registry.services.get("overheard"),
     )
     speaker.prepare_cues([ACK])
     app.hands_free = runner
@@ -495,6 +498,7 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
             "quiet": app.quiet,
             "internet": app.internet,
             "hands_free": app.hands_free is not None and app.hands_free.on,
+            "listening_in": "overheard" in app.registry.services and app.registry.services["overheard"].joined,
         },
         trace_text=lambda: format_trace(app.conv.last_trace),
     )
@@ -503,11 +507,34 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     app.on_card = ui.show_card
     app.on_desk = ui.show_desk
     app.on_memory_view = ui.show_memory
+    app.on_scene = ui.show_scene
     app.use_confirm_cards(ui.show_confirm, ui.close_confirm)
     try:
         ui.run(lambda: voice_loop(app, cfg, quit_now, recorder=recorder, presence=ui.presence, ui=ui, events=events))
     finally:
         quit_now.set()
+
+
+def _get_vision(cfg: Config) -> int:
+    """Download the vision model into the project's own Ollama folder (models/ollama)."""
+    from orion.brain.ollama_server import OllamaServer
+
+    name = cfg.tools.vision_model
+    if not name:
+        print('Vision is off ([tools] vision_model = "" in config/orion.toml).')
+        return 1
+    server = OllamaServer(cfg.brain)
+    server.start()
+    try:
+        if server.has_model(name):
+            print(f"{name} is already downloaded.")
+        else:
+            print(f"Downloading {name} into models/ollama ...")
+            server.pull_model(name)
+            print("Done.")
+    finally:
+        server.stop()
+    return 0
 
 
 def _pin_command(set_it: bool) -> int:
@@ -591,6 +618,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--disconnect-google", action="store_true", help="sign out of Google and delete the login")
     parser.add_argument("--set-pin", action="store_true", help="set a PIN that every confirmation card asks for")
     parser.add_argument("--clear-pin", action="store_true", help="remove the confirmation PIN")
+    parser.add_argument("--get-vision", action="store_true", help="download the vision model (about 3 GB)")
     args = parser.parse_args(argv)
     if args.set_pin or args.clear_pin:
         return _pin_command(set_it=args.set_pin)
@@ -604,6 +632,8 @@ def main(argv: list[str] | None = None) -> int:
         cfg.tools.mail = "fake"
         print("Mail and calendar: the fake test inbox (not your real mail).")
     print(f"ORION {__version__}")
+    if args.get_vision:
+        return _get_vision(cfg)
     if args.check:
         from orion.selfcheck import main as self_check
 

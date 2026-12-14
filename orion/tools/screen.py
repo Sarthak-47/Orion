@@ -99,7 +99,8 @@ def uia_text(hwnd: int) -> str:
                 if control.ControlType == ua.ControlType.EditControl:
                     if control.IsPassword:
                         continue  # never read password boxes
-                    value = control.GetValuePattern().Value if control.IsValuePatternAvailable() else ""
+                    pattern = control.GetPattern(ua.PatternId.ValuePattern)
+                    value = pattern.Value if pattern else ""
                     text = value or control.Name
                 else:
                     text = control.Name

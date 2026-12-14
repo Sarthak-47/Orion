@@ -97,15 +97,16 @@ class OllamaServer:
                 self._proc.kill()
         self._proc = None
 
-    def has_model(self) -> bool:
+    def has_model(self, name: str = "") -> bool:
+        name = name or self.cfg.model
         tags = httpx.get(f"{self.cfg.base_url}/api/tags", timeout=5.0).json()
         names = {m.get("name") for m in tags.get("models", [])}
-        return self.cfg.model in names or f"{self.cfg.model}:latest" in names
+        return name in names or f"{name}:latest" in names
 
-    def pull_model(self) -> None:
-        """Download the model into ./models/ollama, printing progress."""
+    def pull_model(self, name: str = "") -> None:
+        """Download a model (the brain by default) into ./models/ollama, printing progress."""
         with httpx.stream(
-            "POST", f"{self.cfg.base_url}/api/pull", json={"model": self.cfg.model}, timeout=None
+            "POST", f"{self.cfg.base_url}/api/pull", json={"model": name or self.cfg.model}, timeout=None
         ) as resp:
             last = ""
             for line in resp.iter_lines():

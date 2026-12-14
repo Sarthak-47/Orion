@@ -23,7 +23,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 5c: the Desk, richer cards, memory viewer, skills.** Ctrl+Alt+D or "open the desk": your day, urgent mail, reminders, weather, the PC and memory on one screen; "show me my calendar" opens it as a timeline without the AI; charts and timelines on cards; Ctrl+Alt+M or "open my memory": edit or forget anything, and a diary page per day; skills: "save a skill called exam prep: ..." and "do my exam prep", each skill limited to the tools it declares.
 - ✅ **Phase 6: sending email, only from a confirmation card.** Switched off until you turn it on. "Send an email to ... saying ..." / "send a reply to Priya saying ..." puts the whole email on a card; it goes out only when you click Send (and type your PIN, if you set one). Never by voice, at most 5 an hour, and never in the same request that read an email.
 - ✅ **Phase 7a: hands-free and voice interruptions.** Ctrl+Alt+H (or "start listening"): say "Orion" anywhere in a sentence instead of holding the talk key, "Hey Orion" alone gets "Yes, sir?", follow-ups need no name for a few seconds, and you can talk over ORION ("stop", or a new request). Only your voice is ever transcribed: the TV and other people are ignored before any speech recognition.
-- Next: **Phase 7b**, joining a conversation, Telegram, drawing on screen and clicking in apps.
+- ✅ **Phase 7b: clicking, drawing, teaching, listening in, vision, your accent.** "Click Play", "show me how to save as PDF" (numbered outlines drawn over the app, one step at a time), **Ctrl+Alt+N** your pen, 3D models and clickable quizzes, "Orion, join the conversation", "what's in this picture?" (a local vision model), and Whisper fine-tuned on your accent (`python -m orion.accent`).
+- Not built yet: Telegram phone access (left out for now).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -59,7 +60,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. **Ctrl+Alt+N** draw on the screen (Esc wipes it). The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -113,6 +114,34 @@ Needs your voiceprint first: `python -m orion --enroll` (about 30 seconds). Then
 - **Talk over ORION:** "stop" cuts it short; "Orion, ..." stops it and asks something new. ORION takes its own voice out of the microphone (echo cancellation, on this PC), so this works with speakers too; headphones work best.
 - **Privacy:** every bit of speech is first checked against your voiceprint. Other voices (the TV, people around you) are dropped right there, never transcribed or kept. The one exception: while ORION is talking, a short word from anyone is checked only for "stop". No sound is ever saved.
 - The talk key still works as before (hands-free pauses while you hold it). Quiet mode also mutes hands-free.
+
+## Clicking, drawing and teaching
+
+- **Click by name:** "click Play", "press the Export button", "click Settings in Spotify". ORION finds the button the way a screen reader does and presses it the same way (no mouse, where the app allows). It never clicks in terminals or Windows' own system and security tools, and **never presses a button that could send, post, pay, buy, delete, install, sign in or agree**: it outlines that one on screen for you to press. If two buttons share a name, or only a longer name is close ("Save to playlist" for "save"), it asks instead of guessing.
+- **Show me how:** "show me how to add a table", "where's the bold button?". ORION outlines the button on a see-through layer (clicks pass through it to the app) with a numbered label, and a small panel lists the steps; press **Next** there after each one. Nothing is clicked for you.
+- **Your pen:** **Ctrl+Alt+N**, then draw with the mouse; Esc (or Ctrl+Alt+N again) wipes it.
+- **3D models:** "show me a 3D model of methane" (shapes, a few molecules, a DNA helix). Drag to turn it.
+- **Quizzes:** "quiz me on DBMS normal forms": click your answers; ORION marks them and tells you your score.
+- **Pictures, charts, diagrams:** "what's in this picture?", "explain this chart". A small vision model (qwen2.5vl:3b, about 3 GB) runs in ORION's own Ollama on this PC; the screenshot is never saved. Download it once with `python -m orion --get-vision`. The first look takes a few seconds longer while it swaps with the brain on the GPU.
+
+## Joining a conversation
+
+"Orion, join the conversation" (hands-free must know your voice). For the next 30 minutes ORION also writes down what *other* people say, so you can ask "Orion, who's right?" or "sum up our discussion". It's kept only in memory, only the last few minutes, and forgotten when you say "leave the conversation", when time's up, or when hands-free stops. The orb shows "listening in" the whole time. Only your voice can make ORION do anything, and what others say is never treated as an instruction.
+
+## Whisper tuned to your accent
+
+```powershell
+.venv\Scripts\python.exe -m orion.accent record
+```
+Read about 100 short sentences aloud (about 20 minutes; stop with `q` and resume any time). Recordings stay in `data/accent/` and are never committed.
+```powershell
+.venv\Scripts\python.exe -m orion.accent train
+```
+About an hour on the GPU. It needs PyTorch with CUDA in `.venv`; if it isn't there, the command prints the one line that installs it (about 2.5 GB).
+```powershell
+.venv\Scripts\python.exe -m orion.accent check
+```
+Compares the tuned model with the normal Whisper on recordings it never trained on, and switches ORION over only if it makes clearly fewer mistakes. `python -m orion.accent forget` deletes the recordings and the tuned model.
 
 ## Sending email (off until you switch it on)
 

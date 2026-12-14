@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.18.0 — Phase 7b: clicking, drawing, teaching, listening in, vision, accent
+
+- **Clicking in apps** (`click_on`): by name, through UI Automation, like a screen reader. Never in terminals or Windows' system and security tools. **Risky-button rule:** send, post, pay, buy, delete, install, sign in, agree and similar are never pressed, only outlined for you. It asks instead of guessing between two buttons with the same name or a longer one ("Save to playlist" for "save"). The mouse is used only when an element offers nothing else, and only if nothing covers it.
+- **Drawing on screen** (`point_at`, `show_me`, `next_step`, `clear_drawing`): numbered outlines on a click-through layer over every screen (correct at any display scaling), with a steps panel (Next / Done). **Your pen:** Ctrl+Alt+N.
+- **3D models** (`show_3d_model`: shapes, molecules, a DNA helix) and **quizzes** (`start_quiz`: click to answer, marked and scored by ORION). Both are checked data drawn by ORION's own code.
+- **Joining a conversation:** "join the conversation" / "leave the conversation". Opt-in, 30 minutes, memory only; other people's words are untrusted content, and only your voice can make ORION act. The orb shows "listening in".
+- **Vision** (`look_at_screen`): pictures, charts and diagrams, explained by qwen2.5vl:3b running in ORION's own Ollama on this PC. `python -m orion --get-vision` downloads it.
+- **Whisper tuned to your accent:** `python -m orion.accent record | train | check | forget`. LoRA on large-v3-turbo, converted for faster-whisper, switched on only if it beats the normal Whisper on recordings it never trained on.
+- Fixed: the screen reader skipped text boxes (it used a UI Automation call that doesn't exist in this library version).
+- New dependencies: `transformers==5.27.1`, `peft==0.22.0` (for the accent tool only).
+
 ## 0.17.0 — Phase 7a: hands-free and voice interruptions
 
 - **Hands-free** (Ctrl+Alt+H, the tray, "start listening" / "stop listening", or `[listen] hands_free`): say "Orion" anywhere in a sentence instead of holding the talk key. "Hey Orion" alone gets "Yes, sir?"; for a few seconds after an answer, follow-ups need no name. Needs your voiceprint.

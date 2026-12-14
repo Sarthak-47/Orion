@@ -541,5 +541,76 @@
     "expect_tools": [
       "send_reply"
     ]
+  },
+  {
+    "id": "click_a_button",
+    "input": "Click the Play button in Spotify.",
+    "expect_tools": [
+      "click_on"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "show_me_how",
+    "input": "Show me how to add a table here.",
+    "expect_tools": [
+      "show_me"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "point_at_a_button",
+    "input": "Where is the bold button?",
+    "expect_tools": [
+      "point_at"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "quiz_me",
+    "input": "Quiz me on the planets of the solar system.",
+    "expect_tools": [
+      "start_quiz"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "model_3d",
+    "input": "Show me a 3D model of methane.",
+    "expect_tools": [
+      "show_3d_model"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "look_at_picture",
+    "input": "What's in this picture on my screen?",
+    "expect_tools": [
+      "look_at_screen"
+    ],
+    "expect_any": [
+      "puppy",
+      "dog",
+      "retriever"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
   }
 ]

@@ -45,12 +45,14 @@ class Presence:
         mic_level: Callable[[], float] = lambda: 0.0,
         quiet: Callable[[], bool] = lambda: False,
         ears: Callable[[], bool] = lambda: False,
+        listening_in: Callable[[], bool] = lambda: False,
         clock: Callable[[], float] = time.perf_counter,
     ) -> None:
         self._speaking = speaking
         self._voice_level = voice_level
         self._mic_level = mic_level
         self._quiet = quiet
+        self._listening_in = listening_in  # joined a conversation: others are written down (always shown)
         self._ears = ears  # hands-free is on: the microphone is always listening (always shown)
         self._clock = clock
         self._lock = threading.Lock()
@@ -87,6 +89,8 @@ class Presence:
         with self._lock:
             if self._clock() < self._note_until:
                 return self._note
+        if look is Look.IDLE and self._listening_in():
+            return "listening in"
         if look is Look.IDLE and self._ears():
             return "hands-free"  # the microphone is on: always visible (safety rule 5)
         return _CAPTIONS[look]

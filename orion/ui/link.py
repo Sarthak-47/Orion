@@ -29,7 +29,7 @@ LEVEL_RATE = 1 / 60
 STATUS_EVERY = 1.0
 LEVEL_KEEPALIVE = 0.5  # levels are re-sent this often even when unchanged
 COMMANDS = ("open_type_box", "toggle_debug", "toggle_orb", "toggle_cursor", "open_area", "quit")
-_FOCUS = {"open_type_box", "toggle_debug", "open_area"}  # these windows take the keyboard
+_FOCUS = {"open_type_box", "toggle_debug", "open_area", "toggle_pen"}  # these windows take the keyboard
 
 
 def _allow_focus(pid: int | None) -> None:
@@ -170,6 +170,15 @@ class UiClient:
 
     def close_confirm(self, card_id: str) -> None:
         self.send(("confirm_close", card_id))
+
+    def show_scene(self, kind: str, data: dict | None) -> None:
+        """A drawing on screen, a 3D model, a quiz, or a quiz answer's mark (Phase 7b)."""
+        if kind in ("model", "quiz"):
+            _allow_focus(getattr(self._proc, "pid", None))
+        self.send(("scene", kind, data))
+
+    def toggle_pen(self) -> None:
+        self._command("toggle_pen")
 
     def show_memory(self, data: dict) -> None:
         _allow_focus(getattr(self._proc, "pid", None))

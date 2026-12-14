@@ -61,6 +61,7 @@ class InputConfig:
     desk_hotkey: str = "ctrl+alt+d"  # the Desk: your day on one screen
     memory_hotkey: str = "ctrl+alt+m"  # the memory viewer and diary
     hands_free_hotkey: str = "ctrl+alt+h"  # hands-free on/off: say "Orion" instead of holding the talk key
+    pen_hotkey: str = "ctrl+alt+n"  # draw on the screen with the mouse; Esc wipes it
 
 
 @dataclass
@@ -89,6 +90,7 @@ class ListenConfig:
     hands_free: bool = False  # on when ORION starts
     follow_up_seconds: float = 6.0  # after an answer, go on without saying "Orion" for this long
     echo_cancellation: bool = True  # take ORION's own voice out of the microphone (talk over it)
+    join_minutes: float = 30.0  # "join the conversation" ends by itself after this
 
 
 @dataclass
@@ -134,6 +136,9 @@ class ToolsConfig:
     # Sending email (Phase 6). Off: ORION only saves drafts. On: it can prepare an email or reply, which goes
     # out only when you click Send on its confirmation card (with your PIN, if set; at most 5 an hour).
     send_email: bool = False
+    # Seeing pictures, charts and diagrams on screen (Phase 7b): a small vision model in ORION's own Ollama.
+    # "" turns it off. Download it with: python -m orion --get-vision
+    vision_model: str = "qwen2.5vl:3b"
 
 
 @dataclass

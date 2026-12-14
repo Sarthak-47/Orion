@@ -64,6 +64,8 @@ briefing_hotkey = "ctrl+alt+g"
 desk_hotkey = "ctrl+alt+d"
 memory_hotkey = "ctrl+alt+m"
 hands_free_hotkey = "ctrl+alt+h"
+# Draw on the screen with the mouse (Esc wipes it).
+pen_hotkey = "ctrl+alt+n"
 
 [ui]
 # The ORION orb: a small always-on-top sphere that shows what ORION is doing.
@@ -97,6 +99,9 @@ read_folders = []
 # Sending email: off = drafts only. On = ORION prepares the email and shows it on a confirmation card; it is
 # sent only when you click Send there (never by voice). Optional PIN: python -m orion --set-pin
 send_email = false
+# Seeing pictures, charts and diagrams on screen: a small vision model in ORION's own Ollama, on this PC.
+# "" turns it off. Download it once with: python -m orion --get-vision
+vision_model = "qwen2.5vl:3b"
 mail = "none"
 
 [power]
@@ -113,6 +118,10 @@ battery_saver = true
 hands_free = false
 follow_up_seconds = 6.0
 echo_cancellation = true
+# "Orion, join the conversation": while hands-free is on, ORION also writes down what other people say
+# (in memory only, the last few minutes, never saved) so you can ask "who's right?". Ends after this long,
+# or when you say "leave the conversation". Only your voice can make ORION do anything.
+join_minutes = 30.0
 
 [voice]
 # Speaker verification. After you enrol (python -m orion --enroll, about 30 seconds), only your

@@ -38,7 +38,9 @@ class HandsFreeRunner:
         listener_factory: Callable[[Callable[[np.ndarray], None]], MicListener] | None = None,
         follow_up: float = 6.0,
         clock: Callable[[], float] = time.monotonic,
+        overheard=None,  # orion.overheard.Overheard: joining a conversation (Phase 7b)
     ) -> None:
+        self.overheard = overheard
         self.verify, self.transcribe = verify, transcribe
         self.on_ask, self.on_stop, self.on_ack = on_ask, on_stop, on_ack
         self.speaking, self.quiet, self.note, self.audit = speaking, quiet, note, audit
@@ -80,6 +82,8 @@ class HandsFreeRunner:
             self.listener.stop()
         self.listener = None
         self.rules.sleep()
+        if self.overheard is not None and self.overheard.joined:
+            self.overheard.leave()  # the conversation is forgotten too
         self.audit("hands_free", on=False)
         return "Hands-free is off."
 
@@ -120,12 +124,19 @@ class HandsFreeRunner:
                 return Decision("stop")
             self.ignored_voices += 1
             return Decision("ignore")
+        joined = self.overheard is not None and self.overheard.joined
+        if not mine and joined and mine is not None and not self.speaking():
+            # Listening in on a conversation (you switched it on): others are written down, in memory only.
+            self.overheard.add("someone else", self.transcribe(audio))
+            return Decision("ignore")
         if not mine:  # someone else, the TV, or ORION itself: never transcribed
             self.ignored_voices += 1
             return Decision("ignore")
         text = self.transcribe(audio).strip()
         if not text:
             return Decision("ignore")
+        if joined:
+            self.overheard.add("you", text)
         decision = self.rules.decide(text, self.speaking(), self._clock())
         if decision.kind == "ack":
             self.note("yes?")

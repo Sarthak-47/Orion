@@ -320,6 +320,8 @@ class _Bridge(QObject):
     show_memory = Signal(object)
     show_confirm = Signal(object)
     close_confirm = Signal(str)
+    show_scene = Signal(str, object)
+    toggle_pen = Signal()
     clear_cards = Signal()
     quit = Signal()
 
@@ -387,6 +389,15 @@ class OrbUi:
         )
         self._bridge.show_confirm.connect(self.confirm.show_card)
         self._bridge.close_confirm.connect(self.confirm.close_card)
+        # Phase 7b: drawing on screen (and your pen), 3D models and quizzes.
+        from orion.ui.overlay import Overlay
+        from orion.ui.teach_view import ModelWindow, QuizWindow
+
+        self.overlay = Overlay(on_next=lambda: on_ui("draw_next"), on_done=lambda: on_ui("draw_done"))
+        self.model_window = ModelWindow()
+        self.quiz_window = QuizWindow(on_answer=lambda q, o: on_ui("quiz_answer", q, o))
+        self._bridge.show_scene.connect(self._scene)
+        self._bridge.toggle_pen.connect(self.overlay.toggle_pen)
         self.error: BaseException | None = None
 
     @property
@@ -416,7 +427,25 @@ class OrbUi:
             extra.append(self.capsule)
         if self.cards is not None:
             extra.append(self.cards)
+        extra += [*self.overlay.windows(), self.model_window, self.quiz_window]
         return [self.orb, self.box, self.debug, self.desk, self.memory_window, self.confirm, *extra]
+
+    def _scene(self, kind: str, data) -> None:
+        if kind == "draw":
+            self.overlay.show_drawing(data)
+        elif kind == "model":
+            self.model_window.show_model(data)
+        elif kind == "quiz":
+            self.quiz_window.show_quiz(data)
+        elif kind == "quiz_mark":
+            self.quiz_window.mark(data)
+
+    def show_scene(self, kind: str, data) -> None:
+        """Safe to call from any thread."""
+        self._bridge.show_scene.emit(str(kind), data)
+
+    def toggle_pen(self) -> None:
+        self._bridge.toggle_pen.emit()
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
@@ -482,6 +511,10 @@ class OrbUi:
             self.debug.hide()
             self.desk.hide()
             self.memory_window.hide()
+            self.overlay.clear()
+            self.overlay.stop_pen()
+            self.model_window.hide()
+            self.quiz_window.hide()
             if self.capsule is not None:
                 self.capsule.hide()
             if self.cards is not None:

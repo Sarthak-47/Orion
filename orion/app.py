@@ -38,7 +38,7 @@ from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
 from orion.speech_text import strip_thinking
-from orion.tools import build_registry
+from orion.tools import build_registry, register_screen_tools
 from orion.tools.reminders import announcement
 from orion.tools.router import keyword_tools, needs_lookup, tool_hints
 from orion.watchdog import Health, Watchdog
@@ -102,6 +102,26 @@ def _listen_command(text: str) -> bool | None:
     return found.group(1).lower() in ("start", "turn on", "switch on")
 
 
+_JOIN = re.compile(
+    r"^\s*(?:please\s+|can you\s+|could you\s+)?(join|leave|stop listening in on|stop listening to|listen in on|"
+    r"listen to|listen in|stop listening in)\s*(?:the\s+|our\s+|this\s+)?(conversation|discussion|chat)?[\s.!?]*$",
+    re.IGNORECASE,
+)
+
+
+def _join_command(text: str) -> str | None:
+    """'join the conversation' / 'listen in' -> "join"; 'leave the conversation' -> "leave"; else None."""
+    found = _JOIN.match(text or "")
+    if found is None:
+        return None
+    verb, what = found.group(1).lower(), found.group(2)
+    if verb in ("join", "listen in on", "listen to") and not what:
+        return None  # "listen to" alone is something else
+    if verb == "leave" and not what:
+        return None
+    return "leave" if verb.startswith(("leave", "stop")) else "join"
+
+
 class GatedTools:
     """The conversation's tools: everything goes through the gatekeeper, results go back as text."""
 
@@ -135,6 +155,14 @@ class GatedTools:
         if skills is not None:
             skills.active = None
 
+    def _usable(self, tool) -> bool:
+        """Usable now: allowed by the gatekeeper, and meaningful right now."""
+        if tool.name == "recent_conversation":
+            overheard = self.gatekeeper.registry.services.get("overheard")
+            if overheard is None or not overheard.joined:
+                return False  # offered only while ORION is listening in on a conversation
+        return self.gatekeeper.usable(tool)
+
     def _skills(self):
         return self.gatekeeper.registry.services.get("skills")
 
@@ -144,12 +172,12 @@ class GatedTools:
         if skills is None or skills.active is None:
             return None
         allowed = set(skills.active["tools"])
-        usable = self.gatekeeper.usable
+        usable = self._usable
         return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in allowed)
 
     def schemas(self, *texts: str) -> list[dict]:
         """Tools to offer for this question (and the one before it). Without a selector: all tools."""
-        usable = self.gatekeeper.usable
+        usable = self._usable
         if self.selector is None or not texts:
             return self.gatekeeper.registry.schemas(usable)
         wanted = self.selector.tools(*texts)
@@ -171,7 +199,7 @@ class GatedTools:
 
     def hints(self, user_text: str) -> str:
         """Which tools this question seems to need, said right next to the question."""
-        available = {t.name for t in self.gatekeeper.registry if self.gatekeeper.usable(t)}
+        available = {t.name for t in self.gatekeeper.registry if self._usable(t)}
         hint = tool_hints(user_text, available)
         skills = self._skills()
         name = skills.find(user_text) if skills is not None else None
@@ -181,7 +209,7 @@ class GatedTools:
 
     def needs_lookup(self, user_text: str) -> bool:
         """Does this question need a fact that only a tool can give? (Then answers wait for the tool.)"""
-        available = {t.name for t in self.gatekeeper.registry if self.gatekeeper.usable(t)}
+        available = {t.name for t in self.gatekeeper.registry if self._usable(t)}
         return needs_lookup(user_text, available)
 
     def run(self, call: ToolCall, reason: str, context: str = "") -> str:
@@ -276,6 +304,8 @@ class OrionApp:
         self.audit = AuditLog()
         self.audit.prune()
         self.registry = registry if registry is not None else build_registry(cfg.tools)
+        if registry is None:  # Phase 7b: clicking, drawing, 3D models and quizzes, the conversation, vision
+            register_screen_tools(self.registry, cfg.brain.base_url, cfg.tools.vision_model)
         # The internet switch: your saved choice, plus a one-request "yes".
         self.internet = cfg.tools.internet
         self._internet_once = False
@@ -285,6 +315,8 @@ class OrionApp:
         self.on_mood: Callable[[str], None] = lambda _mood: None  # the orb's ambient mood
         self.on_desk: Callable[[dict], None] = lambda _data: None  # the Desk window (Phase 5c)
         self.on_memory_view: Callable[[dict], None] = lambda _data: None  # the memory viewer
+        # Drawings on screen, 3D models and quizzes (Phase 7b): (kind, data) to the windows.
+        self.on_scene: Callable[[str, dict | None], None] = lambda _kind, _data: None
         # Your requests come before background work: a scheduled job waits for this lock, and ORION
         # doesn't speak up on its own while you're in a conversation (or just were).
         self.turn_lock = threading.RLock()
@@ -354,6 +386,13 @@ class OrionApp:
             service = self.registry.services.get(name)
             if service is not None:
                 service.show = lambda card: self.on_card(card)
+        pointer = self.registry.services.get("pointer")
+        if pointer is not None:
+            pointer.draw = lambda drawing: self.on_scene("draw", drawing)
+        teacher = self.registry.services.get("teacher")
+        if teacher is not None:
+            teacher.show = lambda kind, data: self.on_scene(kind, data)
+            teacher.on_finished = lambda text: self.say(text)
         self._quiet = threading.Event()
         self.watchdog = Watchdog(
             is_healthy=lambda: is_running(cfg.brain),
@@ -466,6 +505,9 @@ class OrionApp:
         start = turn_ended_at if turn_ended_at is not None else time.perf_counter()
         self.tools.speaker_verified = verified
         self.tools.new_turn()
+        join = _join_command(text)
+        if join is not None:
+            return self._quick_reply(text, self._join(join, verified), start, speak, "conversation " + join)
         listen = _listen_command(text)
         if listen is not None:
             if self.hands_free is None:
@@ -573,6 +615,14 @@ class OrionApp:
         elif what == "confirm_send" and args:
             pin = str(args[1]) if len(args) > 1 else ""
             threading.Thread(target=self._confirmed, args=(str(args[0]), pin), daemon=True, name="send").start()
+        elif what == "draw_next" and "pointer" in self.registry.services:
+            threading.Thread(target=self.registry.services["pointer"].next_step, daemon=True).start()
+        elif what == "draw_done" and "pointer" in self.registry.services:
+            self.registry.services["pointer"].walk = None
+        elif what == "quiz_answer" and len(args) == 2 and "teacher" in self.registry.services:
+            reply = self.registry.services["teacher"].answered(int(args[0]), int(args[1]))
+            if reply is not None:
+                self.on_scene("quiz_mark", reply)
         elif what == "confirm_cancel" and args:
             if self.confirmations.cancel(str(args[0])):
                 self.on_note("cancelled: nothing sent")
@@ -588,6 +638,37 @@ class OrionApp:
             changed = self.memory.store.update(int(args[0]), text)
             self.audit.record("memory_edit", source="viewer", found=changed is not None)
             self.open_memory_viewer()
+
+    def _join(self, what: str, verified: bool) -> str:
+        """Listening in on a conversation: your voice only, hands-free on, for a while, in memory only."""
+        overheard = self.registry.services.get("overheard")
+        if overheard is None or self.hands_free is None:
+            return "Joining a conversation works in voice mode with the orb, sir."
+        if what == "leave":
+            if not overheard.joined:
+                return "I wasn't listening in, sir."
+            overheard.leave()
+            self.audit.record("conversation", joined=False)
+            self.on_note("left the conversation")
+            return "I've left the conversation, sir, and forgotten what was said."
+        if not verified:
+            return ONLY_OWNER
+        from orion.audio.voiceid import VOICEPRINT
+
+        if not VOICEPRINT.exists():
+            return "I need to know your voice first, sir: run python -m orion --enroll once."
+        if not self.hands_free.on:
+            started = self.hands_free.start()
+            if not self.hands_free.on:
+                return started
+        minutes = self.cfg.listen.join_minutes
+        overheard.join(minutes)
+        self.audit.record("conversation", joined=True, minutes=minutes)
+        self.on_note("listening in")
+        return (
+            f"I'm listening in for the next {round(minutes)} minutes, sir. Say my name when you want me. "
+            "Nothing is saved, and only you can ask me to do things."
+        )
 
     def use_confirm_cards(self, show: Callable[[dict], None], close: Callable[[str], None]) -> None:
         """ORION's windows are up: outward actions can now wait on a confirmation card."""
@@ -832,6 +913,12 @@ class OrionApp:
                 "Hands-free:        "
                 + (f"on (heard {hf.heard}, other voices ignored {hf.ignored_voices})" if hf.on else "off")
             )
+            overheard = self.registry.services.get("overheard")
+            if overheard is not None and overheard.joined:
+                lines.append(f"Conversation:      listening in, {overheard.minutes_left()} min left (memory only)")
+        vision = self.registry.services.get("vision")
+        if vision is not None:
+            lines.append(f"Vision:            {vision.model}")
         if self.memory is not None:
             facts, turns = self.memory.store.counts()
             lines.append(f"Memory:            {facts} things, {turns} past requests")

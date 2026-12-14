@@ -31,6 +31,7 @@ class WindowsState:
             mic_level=lambda: self.mic,
             quiet=lambda: self.quiet,
             ears=lambda: self.states.get("hands_free", False),
+            listening_in=lambda: self.states.get("listening_in", False),
         )
 
 
@@ -68,6 +69,10 @@ def apply(msg: tuple, state: WindowsState, presence, capsule, commands: dict[str
         close = commands.get("close_confirm")
         if close is not None:
             close(msg[1])
+    elif kind == "scene":
+        show = commands.get("show_scene")
+        if show is not None:
+            show(msg[1], msg[2])
     elif kind == "card":
         show = commands.get("show_card")
         if show is not None:
@@ -143,6 +148,8 @@ def run_windows(conn, cfg) -> None:
         "show_memory": ui.show_memory,
         "show_confirm": ui.show_confirm,
         "close_confirm": ui.close_confirm,
+        "show_scene": ui.show_scene,
+        "toggle_pen": ui.toggle_pen,
     }
 
     def listen() -> None:

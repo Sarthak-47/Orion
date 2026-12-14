@@ -221,6 +221,104 @@ def build_registry(
     return registry
 
 
+def register_screen_tools(
+    registry: ToolRegistry, base_url: str, vision_model: str = "", clicker=None, vision=None
+) -> None:
+    """Phase 7b: clicking in apps, drawing on screen, 3D models and quizzes, the conversation, and vision."""
+    from orion.drawing import Pointer
+    from orion.overheard import Overheard
+    from orion.teach import Teacher
+    from orion.tools.ui_control import Clicker
+
+    pointer = Pointer(find=lambda targets: clicker.find(targets))
+    clicker = clicker or Clicker(apps=registry.services.get("apps"))
+    clicker.point = lambda marks, title: pointer.draw({"title": title, "marks": marks, "steps": []})
+    # Clicking (Tier 1): by name, through UI Automation. Risky buttons (send, pay, delete, agree...) are never
+    # pressed: they are pointed at for you. "target" from an email or the screen needs your OK first.
+    registry.tool(
+        Tier.LOCAL,
+        name="click_on",
+        description=clicker.click.__doc__ or "",
+        activity="clicking",
+        sensitive_args=frozenset({"target"}),
+        rate_limit=(30, 60),
+        param_docs={
+            "target": "The button, menu, tab or link's name as shown on screen, e.g. 'File', 'Play', 'Save as'.",
+            "app": "Optional: the app to click in (brought to the front first), e.g. 'Spotify'.",
+        },
+    )(clicker.click)
+    # Drawing (Tier 0): outlines on a see-through layer. Nothing is clicked.
+    registry.tool(
+        Tier.READ,
+        name="point_at",
+        activity="pointing it out",
+        param_docs={"what": "The button, menu or tab's name as shown on screen."},
+    )(pointer.point_at)
+    registry.tool(
+        Tier.READ,
+        name="show_me",
+        activity="drawing the steps",
+        param_docs={
+            "steps": "The steps, separated by ';', each as 'Button name: what to do', e.g. "
+            "'File: open the File menu; Save As: choose Save As; Save as type: pick PDF'. Use the exact names "
+            "shown in the app.",
+            "title": "A short title, e.g. 'Save as PDF'.",
+        },
+    )(pointer.show_me)
+    registry.tool(Tier.READ, name="next_step", activity="drawing the next step")(pointer.next_step)
+    registry.tool(Tier.READ, name="clear_drawing", activity="clearing the screen")(pointer.clear_drawing)
+    registry.services["pointer"] = pointer
+    registry.services["clicker"] = clicker
+
+    teacher = Teacher()
+    registry.tool(
+        Tier.READ,
+        name="show_3d_model",
+        description=teacher.show_3d_model.__doc__ or "",
+        activity="building the model",
+        param_docs={"name": "Which model, e.g. 'methane', 'DNA helix', 'cone'."},
+    )(teacher.show_3d_model)
+    registry.tool(
+        Tier.READ,
+        name="start_quiz",
+        description=teacher.start_quiz.__doc__ or "",
+        activity="writing a quiz",
+        param_docs={
+            "topic": "What the quiz is on, e.g. 'DBMS normal forms'.",
+            "questions": "One question per line: 'question | right answer | wrong answer | wrong answer'.",
+        },
+    )(teacher.start_quiz)
+    registry.services["teacher"] = teacher
+
+    # Listening in on a conversation: other people's words, so it is stranger content (no acting on them).
+    overheard = Overheard()
+    registry.tool(
+        Tier.READ,
+        name="recent_conversation",
+        description=overheard.recent_conversation.__doc__ or "",
+        activity="thinking about the conversation",
+        owner_only=True,
+        stranger_content=True,
+        untrusted_output=True,
+    )(overheard.recent_conversation)
+    registry.services["overheard"] = overheard
+
+    if vision_model or vision is not None:
+        from orion.tools.vision import Vision
+
+        vision = vision or Vision(base_url, vision_model)
+        registry.tool(
+            Tier.READ,
+            name="look_at_screen",
+            description=vision.look_at_screen.__doc__ or "",
+            activity="looking at your screen",
+            owner_only=True,
+            untrusted_output=True,
+            param_docs={"question": "What the user wants to know about what's on screen, in their words."},
+        )(vision.look_at_screen)
+        registry.services["vision"] = vision
+
+
 def register_skills(registry: ToolRegistry, skills: Skills | None = None) -> Skills:
     """Skills (Phase 5c): your own how-tos, each declaring the tools it may use."""
     skills = skills or Skills()
