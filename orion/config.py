@@ -13,6 +13,9 @@ from orion.paths import CONFIG, DATA
 @dataclass
 class BrainConfig:
     model: str = "qwen3:8b"
+    # Stands in for the brain while GPU memory is low (a game, a big app), and steps back when there's room.
+    # "" for never. Download it with: python -m orion --get-small-brain
+    small_model: str = "qwen3:4b"
     host: str = "127.0.0.1"
     port: int = 11435
     ollama_exe: str = ""
@@ -115,6 +118,9 @@ class ProactiveConfig:
     break_after_hours: float = 3.0  # "you've been at it for 3 hours"; 0: never
     watch_senders: list[str] = field(default_factory=list)  # always mention new mail from these names/addresses
     mood: bool = True  # the orb's colour shifts gently with the time of day (and rain, with a city set)
+    # Your day wrapped up, once each evening from this time (if you've used ORION today); "" for never.
+    # "How was my day?" gives it at any time.
+    evening_summary: str = "21:00"
 
 
 @dataclass

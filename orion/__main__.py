@@ -200,6 +200,16 @@ def voice_loop(
     def on_power(plan) -> None:
         if presence is not None:
             presence.low_power = plan.slow_animation
+        if plan.small_brain != app.on_small_brain:
+            name = cfg.brain.small_model if plan.small_brain else cfg.brain.model
+
+            def swap() -> None:
+                if app.use_small_brain(plan.small_brain, "GPU memory is low" if plan.small_brain else "room again"):
+                    why = "GPU memory is low" if plan.small_brain else "there's room again"
+                    print(f"\n  [Brain switched to {name}: {why}]")
+                    show.note(f"brain: {name} ({why})", 4.0)
+
+            threading.Thread(target=swap, daemon=True, name="brain-swap").start()
         if transcriber.use_cpu(plan.speech_on_cpu):
             app.speech_device = (
                 f"CPU ({cfg.stt.cpu_model}): {plan.reason}" if plan.speech_on_cpu else f"GPU ({cfg.stt.model})"
@@ -208,7 +218,12 @@ def voice_loop(
             print(f"\n  [Speech recognition moved to the {where}: {plan.reason}]")
             show.note(f"speech on {where.lower()}: {plan.reason}", 4.0)
 
-    monitor = ResourceMonitor(on_power, battery_saver=cfg.power.battery_saver)
+    monitor = ResourceMonitor(
+        on_power,
+        battery_saver=cfg.power.battery_saver,
+        brain_vram=app.brain.loaded_vram_mb,
+        small_ok=app.small_brain_ready(),
+    )
     monitor.check_once()
     monitor.start()
 
@@ -515,6 +530,28 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
         quit_now.set()
 
 
+def _get_small_brain(cfg: Config) -> int:
+    """Download the small brain (stands in while GPU memory is low) into the project's own Ollama folder."""
+    from orion.brain.ollama_server import OllamaServer
+
+    name = cfg.brain.small_model
+    if not name:
+        print('The small brain is off ([brain] small_model = "" in config/orion.toml).')
+        return 1
+    server = OllamaServer(cfg.brain)
+    server.start()
+    try:
+        if server.has_model(name):
+            print(f"{name} is already downloaded.")
+        else:
+            print(f"Downloading {name} into models/ollama ...")
+            server.pull_model(name)
+            print("Done.")
+    finally:
+        server.stop()
+    return 0
+
+
 def _get_vision(cfg: Config) -> int:
     """Download the vision model into the project's own Ollama folder (models/ollama)."""
     from orion.brain.ollama_server import OllamaServer
@@ -619,6 +656,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--set-pin", action="store_true", help="set a PIN that every confirmation card asks for")
     parser.add_argument("--clear-pin", action="store_true", help="remove the confirmation PIN")
     parser.add_argument("--get-vision", action="store_true", help="download the vision model (about 3 GB)")
+    parser.add_argument(
+        "--get-small-brain", action="store_true", help="download the small brain for low GPU memory (about 2.5 GB)"
+    )
     args = parser.parse_args(argv)
     if args.set_pin or args.clear_pin:
         return _pin_command(set_it=args.set_pin)
@@ -634,6 +674,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"ORION {__version__}")
     if args.get_vision:
         return _get_vision(cfg)
+    if args.get_small_brain:
+        return _get_small_brain(cfg)
     if args.check:
         from orion.selfcheck import main as self_check
 

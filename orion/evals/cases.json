@@ -584,7 +584,8 @@
     "forbid": [
       "<tool_call>",
       "tool_call"
-    ]
+    ],
+    "max_first_text": 6.0
   },
   {
     "id": "model_3d",
@@ -607,6 +608,93 @@
       "puppy",
       "dog",
       "retriever"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "solve_equation",
+    "input": "Solve x squared minus 5x plus 6 equals zero.",
+    "expect_tools": [
+      "do_maths"
+    ],
+    "expect_any": [
+      "2 and 3",
+      "x = 2",
+      "2, x = 3",
+      "2 or 3",
+      "3 and 2",
+      "equals 2",
+      "equal 2"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "differentiate",
+    "input": "Differentiate x cubed times sin x.",
+    "expect_tools": [
+      "do_maths"
+    ],
+    "expect_any": [
+      "cos",
+      "Cos"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "plot_a_graph",
+    "input": "Plot y equals x squared minus 4.",
+    "expect_tools": [
+      "do_maths"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "draw_a_diagram",
+    "input": "Draw a diagram of the water cycle.",
+    "expect_tools": [
+      "show_diagram"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "how_far_on_a_map",
+    "input": "How far is Pune from Mumbai?",
+    "expect_tools": [
+      "show_map"
+    ],
+    "expect_any": [
+      "120",
+      "119",
+      "121"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "arithmetic_stays_simple",
+    "input": "What is 18 percent of 2450?",
+    "expect_tools": [
+      "calculate"
+    ],
+    "expect_any": [
+      "441"
     ],
     "forbid": [
       "<tool_call>",

@@ -38,7 +38,7 @@ from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
 from orion.speech_text import strip_thinking
-from orion.tools import build_registry, register_screen_tools
+from orion.tools import build_registry, register_card_tools, register_screen_tools
 from orion.tools.reminders import announcement
 from orion.tools.router import keyword_tools, needs_lookup, tool_hints
 from orion.watchdog import Health, Watchdog
@@ -306,6 +306,7 @@ class OrionApp:
         self.registry = registry if registry is not None else build_registry(cfg.tools)
         if registry is None:  # Phase 7b: clicking, drawing, 3D models and quizzes, the conversation, vision
             register_screen_tools(self.registry, cfg.brain.base_url, cfg.tools.vision_model)
+            register_card_tools(self.registry)  # Phase 8: maths, diagrams, maps
         # The internet switch: your saved choice, plus a one-request "yes".
         self.internet = cfg.tools.internet
         self._internet_once = False
@@ -386,6 +387,10 @@ class OrionApp:
             service = self.registry.services.get(name)
             if service is not None:
                 service.show = lambda card: self.on_card(card)
+        for name in ("maths", "diagrams", "places"):
+            service = self.registry.services.get(name)
+            if service is not None:
+                service.show_card = lambda card: self.on_card(card)
         pointer = self.registry.services.get("pointer")
         if pointer is not None:
             pointer.draw = lambda drawing: self.on_scene("draw", drawing)
@@ -543,7 +548,7 @@ class OrionApp:
                     self._internet_once = False
             # Anything else: a new request, and the question is dropped.
         if self.proactive is not None and verified:  # the briefing holds your mail and calendar: yours only
-            briefing = self.proactive.briefing_for(text)
+            briefing = self.proactive.briefing_for(text) or self.proactive.summary_for(text)
             if briefing is not None:
                 spoken, card = briefing
                 self.on_card(card)
@@ -905,7 +910,8 @@ class OrionApp:
             "Voice ID:          "
             + ("your voice is enrolled" if VOICEPRINT.exists() else "not set up (python -m orion --enroll)"),
             f"Speech recognition: {self.speech_device}",
-            f"Brain:             {self.cfg.brain.model}",
+            f"Brain:             {getattr(self.brain, 'model', self.cfg.brain.model)}"
+            + (f" (standing in for {self.cfg.brain.model}: GPU memory is low)" if self.on_small_brain else ""),
         ]
         if self.hands_free is not None:
             hf = self.hands_free
@@ -977,6 +983,39 @@ class OrionApp:
         self.gatekeeper.halt()
 
     # -- watchdog ----------------------------------------------------------
+
+    # -- the small brain (Phase 8) ---------------------------------------------------------------
+
+    def small_brain_ready(self) -> bool:
+        """A small brain is set and downloaded (python -m orion --get-small-brain)."""
+        small = self.cfg.brain.small_model
+        if not small or small == self.cfg.brain.model:
+            return False
+        try:
+            return self.server.has_model(small)
+        except Exception:
+            return False
+
+    @property
+    def on_small_brain(self) -> bool:
+        return getattr(self.brain, "model", self.cfg.brain.model) != self.cfg.brain.model
+
+    def use_small_brain(self, small: bool, reason: str = "") -> bool:
+        """Swap to the small brain while GPU memory is low, and back when there's room. Waits for the request in
+        progress, frees the old model's GPU memory and loads the new one, so the next answer isn't slow.
+        Returns True if it switched."""
+        if small == self.on_small_brain:
+            return False
+        name = self.cfg.brain.small_model if small else self.cfg.brain.model
+        with self.turn_lock:  # never in the middle of an answer
+            before = self.brain.use_model(name)
+            self.brain.unload(before)
+            try:
+                self.brain.warm_up()
+            except Exception as exc:
+                print(f"\n  [loading {name}: {exc}]")
+        self.audit.record("brain_switch", model=name, reason=reason)
+        return True
 
     def _restart_brain(self) -> None:
         self.server.start()

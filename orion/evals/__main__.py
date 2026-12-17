@@ -88,7 +88,7 @@ def main() -> int:
         memory.add(fact)
     register_memory(registry, memory)
     # Clicking, drawing and vision see a pretend window and a pretend picture, never your screen.
-    from orion.tools import register_screen_tools
+    from orion.tools import register_card_tools, register_screen_tools
     from orion.tools.ui_control import Clicker, Element
     from orion.tools.vision import Vision
 
@@ -102,6 +102,15 @@ def main() -> int:
             cfg.brain.base_url,
             grab=lambda: (__import__("PIL.Image", fromlist=["new"]).new("RGB", (64, 64)), "Photos"),
             post=lambda _url, _body: {"message": {"content": "A photo of a golden retriever puppy on grass."}},
+        ),
+    )
+    places = {"pune": (18.52, 73.86, "India"), "mumbai": (19.07, 72.88, "India"), "delhi": (28.61, 77.21, "India")}
+    register_card_tools(
+        registry,
+        find_place=lambda n: (
+            {"name": n.title(), "latitude": places[n.lower()][0], "longitude": places[n.lower()][1], "country": "India"}
+            if n.lower() in places
+            else None
         ),
     )
     results = []

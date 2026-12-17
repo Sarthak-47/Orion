@@ -4,6 +4,9 @@
 
 [brain]
 model = "qwen3:8b"
+# Stands in for the brain while GPU memory is low (a game, a big app) and steps back when there's room.
+# "" for never. Download it with: python -m orion --get-small-brain
+small_model = "qwen3:4b"
 # ORION runs its own Ollama on this port, with models stored in ./models/ollama.
 host = "127.0.0.1"
 port = 11435
@@ -160,3 +163,6 @@ break_after_hours = 3.0
 watch_senders = []
 # The orb's colour shifts gently with the time of day (and in the rain, with a city set).
 mood = true
+# Your day wrapped up, once each evening from this time (if you used ORION in the last 3 hours);
+# "" for never. "How was my day?" gives it at any time.
+evening_summary = "21:00"

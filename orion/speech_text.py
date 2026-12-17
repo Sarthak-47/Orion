@@ -38,11 +38,28 @@ def strip_thinking(text: str) -> str:
     return _THINK.sub("", text)
 
 
+def spoken_maths(text: str) -> str:
+    """Maths written for the eye (LaTeX like $x^3 \\cdot \\sin(x)$, or x^2) as words: 'x cubed times sin(x)'."""
+    if not re.search(r"[$^\\]", text):
+        return text
+    text = text.replace("$", "")
+    text = re.sub(r"\\frac\{([^{}]*)\}\{([^{}]*)\}", r"\1 over \2", text)
+    text = re.sub(r"\\sqrt\{([^{}]*)\}", r"root of \1", text)
+    text = re.sub(r"\\(cdot|times)\b", " times ", text)
+    text = re.sub(r"\\(left|right)\b", "", text)
+    text = re.sub(r"\\([a-zA-Z]+)", r"\1", text)  # \sin -> sin, \pi -> pi
+    text = re.sub(r"\^\{([^{}]*)\}", r"^\1", text).replace("{", "").replace("}", "")
+    text = re.sub(r"\^2\b", " squared", text)
+    text = re.sub(r"\^3\b", " cubed", text)
+    text = re.sub(r"\^\(?([\w.-]+)\)?", r" to the power \1", text)
+    return text
+
+
 def speakable(sentence: str) -> str:
     """Clean one sentence for speech. Returns "" if nothing should be said."""
     if _SCREEN_ONLY_LINE.match(sentence):
         return ""
-    text = _MD_LINK.sub(r"\1", sentence)
+    text = _MD_LINK.sub(r"\1", spoken_maths(sentence))
     text = _URL.sub("", text)
     text = _MD_MARKS.sub("", text)
     text = _EMOJI.sub("", text)

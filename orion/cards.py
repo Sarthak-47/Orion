@@ -10,6 +10,12 @@ Charts and timelines are data too: numbers and short labels, drawn by the window
 
     {"kind": "chart", ..., "bars": [[label, value], ...], "unit": "%", "top": 100}
     {"kind": "timeline", ..., "items": [[time, text, state], ...]}   state: "", "now" or "done"
+
+Plots, diagrams and maps (Phase 8) too: points, boxes with grid places, and coordinates.
+
+    {"kind": "plot", ..., "points": [[x, y or None], ...], "marks": [[x, y, label], ...]}
+    {"kind": "diagram", ..., "boxes": [[label, column, row], ...], "arrows": [[from, to, label], ...]}
+    {"kind": "map", ..., "places": [[name, lat, lon], ...]}
 """
 
 from __future__ import annotations
@@ -18,7 +24,12 @@ from typing import Any
 
 from orion.speech_text import strip_emoji
 
-KINDS = ("list", "table", "text", "chart", "timeline")
+KINDS = ("list", "table", "text", "chart", "timeline", "plot", "diagram", "map")
+MAX_POINTS = 400
+MAX_MARKS = 6
+MAX_BOXES = 12
+MAX_ARROWS = 18
+MAX_PLACES = 6
 STATES = ("", "now", "done")
 MAX_BARS = 8
 MAX_ITEMS = 10
@@ -108,4 +119,46 @@ def clean_card(data: Any) -> dict | None:
         card["items"] = items[:MAX_ITEMS]
         if len(items) > MAX_ITEMS:
             card["note"] = _text(f"{len(items) - MAX_ITEMS} more. " + card["note"], MAX_NOTE)
+    elif data["kind"] == "plot":
+        points = []
+        for point in (data.get("points") or [])[:MAX_POINTS]:
+            if isinstance(point, list | tuple) and len(point) == 2 and _number(point[0]) is not None:
+                y = point[1]
+                points.append([_number(point[0]), _number(y) if y is not None else None])
+        if sum(1 for _x, y in points if y is not None) < 2:
+            return None
+        card["points"] = points
+        card["marks"] = [
+            [_number(m[0]), _number(m[1]), _text(m[2], 20)]
+            for m in (data.get("marks") or [])[:MAX_MARKS]
+            if isinstance(m, list | tuple) and len(m) == 3 and None not in (_number(m[0]), _number(m[1]))
+        ]
+    elif data["kind"] == "diagram":
+        boxes = []
+        for box in (data.get("boxes") or [])[:MAX_BOXES]:
+            if not (isinstance(box, list | tuple) and len(box) == 3):
+                return None
+            col, row = box[1], box[2]
+            if not all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v < 8 for v in (col, row)):
+                return None
+            boxes.append([_text(box[0], 32), col, row])
+        arrows = []
+        for arrow in (data.get("arrows") or [])[:MAX_ARROWS]:
+            if isinstance(arrow, list | tuple) and len(arrow) == 3:
+                a, b = arrow[0], arrow[1]
+                if all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v < len(boxes) for v in (a, b)):
+                    arrows.append([a, b, _text(arrow[2], 14)])
+        if len(boxes) < 2 or not arrows or len({(b[1], b[2]) for b in boxes}) != len(boxes):
+            return None
+        card["boxes"], card["arrows"] = boxes, arrows
+    elif data["kind"] == "map":
+        places = []
+        for place in (data.get("places") or [])[:MAX_PLACES]:
+            if isinstance(place, list | tuple) and len(place) == 3:
+                lat, lon = _number(place[1]), _number(place[2])
+                if lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180:
+                    places.append([_text(place[0], 40), lat, lon])
+        if not places:
+            return None
+        card["places"] = places
     return card

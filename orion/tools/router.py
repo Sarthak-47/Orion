@@ -20,6 +20,8 @@ MAIL_HINT = (
 )
 
 READ_SCREEN_HINT = "Call the read_screen tool for this."
+MAP_HINT = "For where places are or how far apart, call show_map with the place names separated by commas."
+_ON_SCREEN = re.compile(r"\b(button|menu|tab|icon|option|setting|toolbar|link|field|box|bar|key)s?\b", re.IGNORECASE)
 PICTURE_HINT = "A picture, photo, chart or diagram: call look_at_screen with the question (read_screen only gets text)."
 
 _HINTS: list[tuple[re.Pattern[str], str]] = [
@@ -210,6 +212,26 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "For a 3D model call show_3d_model with its name.",
     ),
     (
+        re.compile(
+            r"\b(solve|simplify|factori[sz]e|factor|expand|differentiate|derivative|integrate|integral|equation"
+            r"|roots? of|plot|graph of|draw (the )?graph)\b|\b[xy]\s*(\^|\*\*|=)|\d[xy]\b",
+            re.IGNORECASE,
+        ),
+        "For algebra, calculus or a graph call do_maths with the task and the maths; never work it out yourself.",
+    ),
+    (
+        re.compile(r"\b(diagram|flow ?chart|flow of|process of|cycle|steps of|how .{1,30} works?)\b", re.IGNORECASE),
+        "To draw boxes and arrows call show_diagram with the steps joined by '->'.",
+    ),
+    (
+        re.compile(
+            r"\b(map|how far|distance (between|from)|km from|kilometres from|miles from"
+            r"|where (is|'s) (?!(the|my|this|that|a|an) )\w+)\b",
+            re.IGNORECASE,
+        ),
+        MAP_HINT,
+    ),
+    (
         re.compile(r"\b(quiz|test me|flash ?cards?|question me|mcqs?)\b", re.IGNORECASE),
         "For a quiz call start_quiz: write each question as 'question | right answer | wrong | wrong', one per line.",
     ),
@@ -246,7 +268,8 @@ _TOOL_NAMES = re.compile(
     r"|volume_status|volume_up|volume_down|set_volume|mute|unmute"
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
     r"|draft_reply|draft_email|send_email|send_reply|add_tentative_event|remember|forget|memories|recall|export_everything"
-    r"|look_at_screen|click_on|show_me|point_at|next_step|clear_drawing|show_3d_model|start_quiz|recent_conversation)\b"
+    r"|look_at_screen|click_on|show_me|point_at|next_step|clear_drawing|show_3d_model|start_quiz|recent_conversation"
+    r"|do_maths|show_diagram|show_map)\b"
 )
 
 
@@ -286,6 +309,8 @@ FACT_TOOLS = frozenset(
         "free_time",
         "memories",
         "look_at_screen",
+        "do_maths",
+        "show_map",
     }
 )
 
@@ -315,6 +340,8 @@ def tool_hints(user_text: str, available: set[str]) -> str:
         out = [h for h in out if not h.startswith("Drafts:")]  # they said send: no draft hint muddling it
     if any(h.startswith(PICTURE_HINT[:30]) for h in out) and "look_at_screen" in available:
         out = [h for h in out if h != READ_SCREEN_HINT]  # a picture: the text reader can't see it
+    if MAP_HINT in out and not _ON_SCREEN.search(user_text):
+        out = [h for h in out if not h.startswith("To show the user where")]  # a place, not a button
     if ONE_EMAIL_HINT in out and MAIL_HINT in out:
         out.remove(MAIL_HINT)  # one named email: go straight to it, not to the inbox list
     return " ".join(out)

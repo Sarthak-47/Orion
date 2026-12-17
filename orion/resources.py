@@ -43,6 +43,7 @@ class Snapshot:
     gpu: GpuMemory | None
     battery: bool
     fullscreen: bool
+    brain_mb: int = 0  # GPU memory the brain's models hold now (it could have that back)
 
 
 @dataclass(frozen=True)
@@ -50,15 +51,35 @@ class PowerPlan:
     speech_on_cpu: bool
     slow_animation: bool
     reason: str
+    small_brain: bool = False
 
 
 LOW_VRAM_MB = 700  # below this, Whisper leaves the GPU
 RESTORE_VRAM_MB = 2500  # Whisper needs ~1.5 GB: only come back with room to spare
 GAME_BUSY_PERCENT = 60
+BIG_BRAIN_MB = 6200  # qwen3:8b with ORION's context: below this much room, the small brain stands in
+BIG_BRAIN_BACK_MB = 7200  # ...and steps back only with room to spare
 
 
-def decide(snap: Snapshot, speech_on_cpu_now: bool, battery_saver: bool) -> PowerPlan:
-    """Where speech recognition should run, and whether to save power. Pure, so it is easy to test."""
+def small_brain(snap: Snapshot, small_now: bool) -> bool:
+    """The small brain while the big one wouldn't fit on the GPU: the room it has is what's free plus what the
+    brain holds already. Thresholds differ in each direction, so it doesn't flip back and forth."""
+    if snap.gpu is None:
+        return small_now
+    room = snap.gpu.free_mb + snap.brain_mb
+    return room < (BIG_BRAIN_BACK_MB if small_now else BIG_BRAIN_MB)
+
+
+def decide(
+    snap: Snapshot, speech_on_cpu_now: bool, battery_saver: bool, small_now: bool = False, small_ok: bool = False
+) -> PowerPlan:
+    """Where speech recognition should run, which brain, and whether to save power. Pure, so it is easy to test."""
+    plan = _speech_plan(snap, speech_on_cpu_now, battery_saver)
+    small = small_ok and small_brain(snap, small_now)
+    return PowerPlan(plan.speech_on_cpu, plan.slow_animation, plan.reason, small)
+
+
+def _speech_plan(snap: Snapshot, speech_on_cpu_now: bool, battery_saver: bool) -> PowerPlan:
     gpu = snap.gpu
     game = snap.fullscreen and gpu is not None and gpu.busy_percent >= GAME_BUSY_PERCENT
     battery = snap.battery and battery_saver
@@ -76,8 +97,8 @@ def decide(snap: Snapshot, speech_on_cpu_now: bool, battery_saver: bool) -> Powe
     return PowerPlan(False, False, "normal")
 
 
-def snapshot() -> Snapshot:
-    return Snapshot(gpu_memory(), on_battery(), fullscreen_app_running())
+def snapshot(brain_mb: int = 0) -> Snapshot:
+    return Snapshot(gpu_memory(), on_battery(), fullscreen_app_running(), brain_mb)
 
 
 class ResourceMonitor:
@@ -89,8 +110,10 @@ class ResourceMonitor:
         battery_saver: bool = True,
         interval: float = 10.0,
         min_dwell: float = 60.0,
-        read=snapshot,
+        read=None,
         clock=None,
+        brain_vram=lambda: 0,
+        small_ok: bool = False,
     ) -> None:
         import threading
         import time
@@ -99,11 +122,13 @@ class ResourceMonitor:
         self._battery_saver = battery_saver
         self._interval = interval
         self._min_dwell = min_dwell  # seconds between switches, so a brief spike doesn't cause churn
-        self._read = read
+        self._read = read or (lambda: snapshot(brain_vram()))
+        self._small_ok = small_ok  # a small brain is set and downloaded
         self._clock = clock or time.monotonic
         self._stop = threading.Event()
         self.plan = PowerPlan(False, False, "normal")
         self._changed_at = -1e9
+        self._brain_changed_at = -1e9
         self._thread: threading.Thread | None = None
 
     def check_once(self) -> PowerPlan:
@@ -111,12 +136,18 @@ class ResourceMonitor:
             snap = self._read()
         except Exception:
             return self.plan
-        plan = decide(snap, self.plan.speech_on_cpu, self._battery_saver)
+        plan = decide(snap, self.plan.speech_on_cpu, self._battery_saver, self.plan.small_brain, self._small_ok)
         now = self._clock()
         if plan.speech_on_cpu != self.plan.speech_on_cpu and now - self._changed_at < self._min_dwell:
-            return self.plan  # changed recently: wait before switching again
+            plan = PowerPlan(self.plan.speech_on_cpu, plan.slow_animation, self.plan.reason, plan.small_brain)
+        if plan.small_brain != self.plan.small_brain and now - self._brain_changed_at < self._min_dwell:
+            plan = PowerPlan(plan.speech_on_cpu, plan.slow_animation, plan.reason, self.plan.small_brain)
         if plan != self.plan:
-            self.plan, self._changed_at = plan, now
+            if plan.speech_on_cpu != self.plan.speech_on_cpu:
+                self._changed_at = now
+            if plan.small_brain != self.plan.small_brain:
+                self._brain_changed_at = now
+            self.plan = plan
             self._on_change(plan)
         return self.plan
 

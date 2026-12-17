@@ -221,6 +221,50 @@ def build_registry(
     return registry
 
 
+def register_card_tools(registry: ToolRegistry, find_place=None) -> None:
+    """Phase 8: maths, diagrams and maps on cards. Cards are data, drawn by ORION's own code."""
+    from orion.diagram import Diagrams
+    from orion.maths import Maths
+    from orion.places import Places
+
+    maths, diagrams, places = Maths(), Diagrams(), Places(find=find_place)
+    registry.tool(
+        Tier.READ,
+        name="do_maths",
+        description=maths.do_maths.__doc__ or "",
+        activity="working it out",
+        param_docs={
+            "task": "solve, simplify, factor, expand, differentiate, integrate, plot or evaluate.",
+            "problem": "The maths, e.g. 'x^2 - 5x + 6 = 0', 'sin(x)*x^2' or 'y = 2x + 1'.",
+            "x_from": "For plot: where x starts (default -10).",
+            "x_to": "For plot: where x ends (default 10).",
+        },
+    )(maths.do_maths)
+    registry.tool(
+        Tier.READ,
+        name="show_diagram",
+        description=diagrams.show_diagram.__doc__ or "",
+        activity="drawing a diagram",
+        param_docs={
+            "flow": "Steps joined by '->', chains separated by ';', '[label]' labels an arrow.",
+            "title": "A short title, e.g. 'The water cycle'.",
+        },
+    )(diagrams.show_diagram)
+    # Finding places goes online: while the internet switch is off, the gatekeeper refuses it and ORION asks you.
+    registry.tool(
+        Tier.READ,
+        name="show_map",
+        description=places.show_map.__doc__ or "",
+        activity="finding the places",
+        needs_internet=True,
+        param_docs={
+            "places": "Place names separated by commas, e.g. 'Pune, Mumbai'.",
+            "title": "A short title (optional).",
+        },
+    )(places.show_map)
+    registry.services["maths"], registry.services["diagrams"], registry.services["places"] = maths, diagrams, places
+
+
 def register_screen_tools(
     registry: ToolRegistry, base_url: str, vision_model: str = "", clicker=None, vision=None
 ) -> None:

@@ -18,7 +18,28 @@ class BrainError(RuntimeError):
 class OllamaBrain:
     def __init__(self, cfg: BrainConfig, client: httpx.Client | None = None) -> None:
         self.cfg = cfg
+        self.model = cfg.model  # the small brain stands in for it when GPU memory is low
         self._client = client or httpx.Client(base_url=cfg.base_url, timeout=httpx.Timeout(120.0, connect=5.0))
+
+    def use_model(self, name: str) -> str:
+        """Answer with another model from now on; returns the one used before. Unload that with unload()."""
+        before, self.model = self.model, name or self.cfg.model
+        return before
+
+    def unload(self, name: str) -> None:
+        """Free a model's GPU memory now (Ollama would otherwise keep it loaded for keep_alive)."""
+        try:
+            self._client.post("/api/generate", json={"model": name, "keep_alive": 0}).raise_for_status()
+        except httpx.HTTPError:
+            pass
+
+    def loaded_vram_mb(self) -> int:
+        """GPU memory held by the models ORION's Ollama has loaded right now (0 if it can't tell)."""
+        try:
+            data = self._client.get("/api/ps", timeout=3.0).json()
+            return int(sum(m.get("size_vram", 0) for m in data.get("models") or []) / 2**20)
+        except (httpx.HTTPError, ValueError, TypeError):
+            return 0
 
     def _options(self) -> dict:
         # num_predict caps every reply, so a model stuck in a loop can never talk forever.
@@ -26,7 +47,7 @@ class OllamaBrain:
 
     def _payload(self, messages: list[Message], stream: bool = True, tools: list[dict] | None = None) -> dict:
         payload = {
-            "model": self.cfg.model,
+            "model": self.model,
             "messages": messages,
             "stream": stream,
             # Thinking models (Qwen3) answer much faster for voice with thinking off.
@@ -74,11 +95,11 @@ class OllamaBrain:
             self._client.post(
                 "/api/generate",
                 json={
-                    "model": self.cfg.model,
+                    "model": self.model,
                     "prompt": "",
                     "keep_alive": self.cfg.keep_alive,
                     "options": self._options(),
                 },
             ).raise_for_status()
         except httpx.HTTPError as exc:
-            raise BrainError(f"Could not load {self.cfg.model}: {exc}") from exc
+            raise BrainError(f"Could not load {self.model}: {exc}") from exc

@@ -24,6 +24,7 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 6: sending email, only from a confirmation card.** Switched off until you turn it on. "Send an email to ... saying ..." / "send a reply to Priya saying ..." puts the whole email on a card; it goes out only when you click Send (and type your PIN, if you set one). Never by voice, at most 5 an hour, and never in the same request that read an email.
 - ✅ **Phase 7a: hands-free and voice interruptions.** Ctrl+Alt+H (or "start listening"): say "Orion" anywhere in a sentence instead of holding the talk key, "Hey Orion" alone gets "Yes, sir?", follow-ups need no name for a few seconds, and you can talk over ORION ("stop", or a new request). Only your voice is ever transcribed: the TV and other people are ignored before any speech recognition.
 - ✅ **Phase 7b: clicking, drawing, teaching, listening in, vision, your accent.** "Click Play", "show me how to save as PDF" (numbered outlines drawn over the app, one step at a time), **Ctrl+Alt+N** your pen, 3D models and clickable quizzes, "Orion, join the conversation", "what's in this picture?" (a local vision model), and Whisper fine-tuned on your accent (`python -m orion.accent`).
+- ✅ **Phase 8: the leftovers.** "How was my day?" (and once each evening at 9), a **Connections** tab in the memory viewer (the people, places and dates in what ORION remembers), maths cards ("solve x² − 5x + 6 = 0", "plot y = sin x"), diagram cards ("draw the water cycle"), map cards ("how far is Pune from Mumbai?"), and a **small brain** that stands in while a game fills the GPU.
 - Not built yet: Telegram phone access (left out for now).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
@@ -123,6 +124,18 @@ Needs your voiceprint first: `python -m orion --enroll` (about 30 seconds). Then
 - **3D models:** "show me a 3D model of methane" (shapes, a few molecules, a DNA helix). Drag to turn it.
 - **Quizzes:** "quiz me on DBMS normal forms": click your answers; ORION marks them and tells you your score.
 - **Pictures, charts, diagrams:** "what's in this picture?", "explain this chart". A small vision model (qwen2.5vl:3b, about 3 GB) runs in ORION's own Ollama on this PC; the screenshot is never saved. Download it once with `python -m orion --get-vision`. The first look takes a few seconds longer while it swaps with the brain on the GPU.
+
+## Your day, your connections, maths, diagrams and maps
+
+- **End of the day:** "how was my day?" (or "wrap up my day") gives what you asked today, tomorrow's first event, unread urgent mail and the next reminder, from your data with no AI. ORION also offers it once each evening from 9 pm if you've used it in the last 3 hours (`[proactive] evening_summary`, "" for never).
+- **Connections** (memory viewer, Ctrl+Alt+M): the people, places, things and dates in your memories, joined to you ("sister") and to each other. Point at one to see the memories behind it; click it to find them in the list. Built by plain rules, no AI.
+- **Maths:** "solve x squared minus 5x plus 6 equals 0", "differentiate x cubed sin x", "factorise x² − 9", "plot y = x² − 4". Worked out exactly by sympy; graphs are drawn on a card. The maths text is checked piece by piece and never run as code.
+- **Diagrams:** "draw a diagram of the water cycle", "make a flowchart of the login process". Boxes and arrows laid out by ORION.
+- **Maps:** "how far is Delhi from Agra?", "show Pune and Mumbai on a map". Dots on a latitude/longitude grid with distances and directions as the crow flies. Finding the places goes online (Open-Meteo), so the internet switch applies; no map images are downloaded.
+
+## The small brain
+
+When a game or another big app leaves too little GPU memory for qwen3:8b, ORION switches to qwen3:4b (about 2.5 GB, a little less clever, but quick) and switches back when there's room again; it never switches in the middle of an answer. Download it once with `python -m orion --get-small-brain` (`[brain] small_model`, "" for never).
 
 ## Joining a conversation
 

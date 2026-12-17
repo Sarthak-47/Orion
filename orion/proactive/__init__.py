@@ -15,6 +15,7 @@ from orion.paths import DATA
 from orion.proactive.autonomy import Autonomy
 from orion.proactive.briefing import DayData, asks_for_briefing, build, is_greeting
 from orion.proactive.cores import BatteryCore, BreakCore, CalendarCore, Core, InboxCore, Notice
+from orion.proactive.evening import EveningData, asks_for_summary, at_time, build_summary
 from orion.proactive.outdoor import Outdoor, OutdoorService
 from orion.proactive.timing import GoodTiming, day_of, idle_seconds
 
@@ -24,7 +25,37 @@ OUTDOOR_FRESH = 1800.0  # weather and air quality are fetched at most every 30 m
 TALK_GAP = 20.0  # after you last spoke to ORION, it waits this long before speaking up itself
 JOB_REPLY_CHARS = 400
 
-__all__ = ["Notice", "Proactive", "asks_for_briefing", "is_greeting", "mood_for"]
+__all__ = ["Notice", "Proactive", "asks_for_briefing", "asks_for_summary", "is_greeting", "mood_for"]
+EVENING_RECENT = 3 * 3600.0  # the evening summary only if you used ORION in the last 3 hours
+
+
+def gather_evening(app, now: datetime) -> EveningData:
+    """Today's requests, today's and tomorrow's calendar, unread urgent mail, the next reminders."""
+    from orion.memory.diary import _span
+
+    day = gather_day(app, now)
+    out = EveningData(now=now, urgent=day.urgent, mail_note=day.mail_note, calendar_note=day.events_note)
+    memory = getattr(app, "memory", None)
+    if memory is not None:
+        start, end = _span(day_of(now))
+        out.requests = [t.user for t in memory.store.turns_between(start, end) if not t.from_content]
+    out.done_events = [e for e in day.events if e.start <= now]
+    calendar = app.registry.services.get("calendar")
+    if calendar is not None and not out.calendar_note:
+        tomorrow = datetime.combine(now.date() + timedelta(days=1), datetime.min.time())
+        try:
+            out.tomorrow = sorted(calendar.source.events(tomorrow, tomorrow + timedelta(days=1)), key=lambda e: e.start)
+        except Exception as exc:
+            out.calendar_note = f"couldn't be read ({str(exc)[:80]})"
+    elif calendar is None:
+        out.calendar_note = out.calendar_note or "not connected"
+    reminders = getattr(app, "reminders", None)
+    if reminders is not None:
+        until = datetime.combine(now.date() + timedelta(days=1), datetime.min.time()).replace(hour=12)
+        out.reminders = [
+            (datetime.fromtimestamp(r.due), r.text) for r in reminders.upcoming(until.timestamp(), kind="reminder")
+        ]
+    return out
 
 
 def report(reply: str) -> str:
@@ -131,6 +162,7 @@ class Proactive:
         self._mood = ""
         self._mood_at = -1e18
         self._diary_at = -1e18
+        self._evening_day = ""
         self._lock = threading.Lock()
 
     # -- state ------------------------------------------------------------------------
@@ -191,6 +223,42 @@ class Proactive:
         self._outdoor = (time.time(), value)
         return value
 
+    # -- the end-of-day summary --------------------------------------------------------------
+
+    def summary_for(self, text: str) -> tuple[str, dict] | None:
+        """The end-of-day summary as the answer, when asked for ("how was my day")."""
+        return self.evening_summary() if asks_for_summary(text) else None
+
+    def evening_summary(self) -> tuple[str, dict]:
+        with self._lock:
+            spoken, card = build_summary(gather_evening(self.app, self.clock()), mask=self.app.masker.mask)
+            state = self._state()
+            state["evening"] = day_of(self.clock()).isoformat()
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            self.state_path.write_text(json.dumps(state), encoding="utf-8")
+        self.app.audit.record("evening_summary")
+        return spoken, card
+
+    def evening_due(self) -> bool:
+        """Once a day, after the set time, only if you used ORION recently (nobody to tell otherwise)."""
+        when = at_time(self.cfg.evening_summary)
+        now = self.clock()
+        if when is None or (now.hour, now.minute) < when or now.hour < 4:
+            return False
+        today = day_of(now).isoformat()
+        if self._evening_day == today or self._state().get("evening") == today:
+            return False
+        return time.monotonic() - self.app.last_active < EVENING_RECENT
+
+    def _post_evening(self) -> None:
+        try:
+            spoken, card = self.evening_summary()
+        except Exception as exc:
+            print(f"\n  [evening summary: {exc}]")
+            return
+        end = datetime.combine(self.clock().date(), datetime.min.time()) + timedelta(days=1, hours=4)
+        self.autonomy.post(Notice(f"evening:{day_of(self.clock())}", spoken, expires=end.timestamp(), card=card))
+
     # -- cores and the autonomy core ------------------------------------------------------
 
     def _make_cores(self) -> list[Core]:
@@ -231,6 +299,9 @@ class Proactive:
                     self.autonomy.post(notice)
             except Exception as exc:  # one broken core must not stop the others
                 print(f"\n  [{core.name} core: {exc}]")
+        if self.evening_due():
+            self._evening_day = day_of(self.clock()).isoformat()  # once, even before the thread has written it
+            threading.Thread(target=self._post_evening, daemon=True, name="evening").start()
         if not self._talking():  # your conversation first, always
             self.autonomy.tick()
         idle = time.monotonic() - self.app.last_active

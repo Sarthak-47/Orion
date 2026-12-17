@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0 — Phase 8: the leftovers
+
+- **End-of-day summary:** "how was my day?" / "wrap up my day", and once each evening (`[proactive] evening_summary = "21:00"`) if you've used ORION in the last 3 hours. From your data, no AI.
+- **Knowledge graph:** a Connections tab in the memory viewer: names, places, acronyms and dates from your memories, joined to you and to each other. Rule-based, no AI.
+- **Maths cards** (`do_maths`): solve, simplify, factor, expand, differentiate, integrate, plot, evaluate, exactly, with sympy. The text is checked against an allow-list syntax tree and never run. Graphs drawn on a card.
+- **Diagram cards** (`show_diagram`): "A -> B; B -> C [yes]" flows, laid out and drawn by ORION.
+- **Map cards** (`show_map`): places found with Open-Meteo (internet switch applies), distances and directions worked out exactly.
+- **Small brain:** qwen3:4b stands in while GPU memory is low and steps back when there's room (`python -m orion --get-small-brain`).
+- Maths written in LaTeX or with ^ powers is now said in words.
+- Dependency: `sympy==1.14.0` (already installed with torch) is now pinned in `requirements.txt`.
+
 ## 0.18.0 — Phase 7b: clicking, drawing, teaching, listening in, vision, accent
 
 - **Clicking in apps** (`click_on`): by name, through UI Automation, like a screen reader. Never in terminals or Windows' system and security tools. **Risky-button rule:** send, post, pay, buy, delete, install, sign in, agree and similar are never pressed, only outlined for you. It asks instead of guessing between two buttons with the same name or a longer one ("Save to playlist" for "save"). The mouse is used only when an element offers nothing else, and only if nothing covers it.
