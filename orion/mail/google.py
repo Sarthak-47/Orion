@@ -524,6 +524,25 @@ class GoogleCalendarSource:
             )
         return out
 
+    def invite(self, title: str, start: datetime, end: datetime, guests: list[str], location: str = "") -> Event:
+        """An event on your own calendar with guests; Google emails them the invitation. Only ever run from a
+        confirmation card you clicked."""
+        from orion.safety.confirm import inside_clicked_card
+
+        if not inside_clicked_card():
+            raise PermissionError("Invitations go out only from a confirmation card the user clicked.")
+        self.auth.need_scope(CALENDAR_OWN_EVENTS, "invite people")
+        body = {
+            "summary": title,
+            "start": {"dateTime": start.replace(tzinfo=IST).isoformat(), "timeZone": "Asia/Kolkata"},
+            "end": {"dateTime": end.replace(tzinfo=IST).isoformat(), "timeZone": "Asia/Kolkata"},
+            "attendees": [{"email": g} for g in guests],
+        }
+        if location:
+            body["location"] = location
+        made = self.auth.post(CALENDAR, body, params={"sendUpdates": "all"})
+        return Event(made.get("id", ""), title, start, end, location=location, attendees=tuple(guests))
+
     def add_event(self, title: str, start: datetime, end: datetime, location: str = "") -> Event:
         """A tentative event on your own (primary) calendar. No guests, so no one is ever emailed."""
         self.auth.need_scope(CALENDAR_OWN_EVENTS, "add events")

@@ -77,7 +77,7 @@ def mood_for(now: datetime, raining: bool = False) -> str:
     return "night"
 
 
-def gather_day(app, now: datetime, city: str = "", outdoor=lambda: None) -> DayData:
+def gather_day(app, now: datetime, city: str = "", outdoor=lambda: None, news: bool = False) -> DayData:
     """Today's real data for the briefing and the Desk; a note says why a part is missing."""
     day = DayData(now=now)
     if not city:
@@ -118,6 +118,14 @@ def gather_day(app, now: datetime, city: str = "", outdoor=lambda: None) -> DayD
         day.reminders = [
             (datetime.fromtimestamp(r.due), r.text) for r in reminders.upcoming(until.timestamp(), kind="reminder")
         ]
+    service = app.registry.services.get("news")
+    if news and service is not None and service.feeds:
+        if not app.internet:
+            day.news_note = "the internet is off"
+        else:
+            day.news = service.headlines(6)
+            if not day.news:
+                day.news_note = "couldn't reach the news feeds"
     return day
 
 
@@ -210,7 +218,7 @@ class Proactive:
         return "google" not in self.app.registry.services or self.app.internet
 
     def gather(self) -> DayData:
-        return gather_day(self.app, self.clock(), self.cfg.city, self.outdoor)
+        return gather_day(self.app, self.clock(), self.cfg.city, self.outdoor, news=True)
 
     def outdoor(self) -> Outdoor | None:
         """Weather and air quality for your city (cached for 30 minutes); None if not set, offline or unreachable."""

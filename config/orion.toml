@@ -6,7 +6,7 @@
 model = "qwen3:8b"
 # Stands in for the brain while GPU memory is low (a game, a big app) and steps back when there's room.
 # "" for never. Download it with: python -m orion --get-small-brain
-small_model = "qwen3:4b"
+small_model = "qwen3:4b-instruct"
 # ORION runs its own Ollama on this port, with models stored in ./models/ollama.
 host = "127.0.0.1"
 port = 11435
@@ -102,6 +102,8 @@ read_folders = []
 # Sending email: off = drafts only. On = ORION prepares the email and shows it on a confirmation card; it is
 # sent only when you click Send there (never by voice). Optional PIN: python -m orion --set-pin
 send_email = false
+# Calendar invitations to other people: prepared on a confirmation card, sent only when you click Send.
+send_invites = false
 # Seeing pictures, charts and diagrams on screen: a small vision model in ORION's own Ollama, on this PC.
 # "" turns it off. Download it once with: python -m orion --get-vision
 vision_model = "qwen2.5vl:3b"
@@ -166,3 +168,18 @@ mood = true
 # Your day wrapped up, once each evening from this time (if you used ORION in the last 3 hours);
 # "" for never. "How was my day?" gives it at any time.
 evening_summary = "21:00"
+# Headlines in the briefing and for "what's the news?" (online, so the internet switch applies).
+# Any of "google_india", "bbc", "the_hindu"; [] for no news.
+news = ["google_india", "bbc", "the_hindu"]
+
+[mcp]
+# Outside services through MCP: only the official reference servers (time, fetch, git, filesystem, memory,
+# everything, sequential-thinking), started with npx or uvx (their downloads stay in .cache/). Each is
+# connected only after you click Connect on its card ("Orion, connect the time server"); its tools ask
+# before every use unless you give a tool a tier ("read", "local" or "outward"). None by default.
+# [[mcp.servers]]
+# name = "time"
+# command = "uvx"
+# args = ["mcp-server-time", "--local-timezone=Asia/Kolkata"]
+# tiers = { get_current_time = "read", convert_time = "read" }
+servers = []

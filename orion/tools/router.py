@@ -232,6 +232,18 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         MAP_HINT,
     ),
     (
+        re.compile(r"\b(whats ?app|text (him|her|them|mom|dad)|message (him|her|them|mom|dad))\b", re.IGNORECASE),
+        "To message someone on WhatsApp call write_whatsapp: it fills in the chat and the user presses Send.",
+    ),
+    (
+        re.compile(r"\binvit(e|es|ing)\b", re.IGNORECASE),
+        "To invite people to an event call invite_to_event: it goes on a card the user must click.",
+    ),
+    (
+        re.compile(r"\b(news|headlines?|what'?s happening (in|around) the world|current events)\b", re.IGNORECASE),
+        "For the news call the news tool and read out a few headlines; never make up news.",
+    ),
+    (
         re.compile(r"\b(quiz|test me|flash ?cards?|question me|mcqs?)\b", re.IGNORECASE),
         "For a quiz call start_quiz: write each question as 'question | right answer | wrong | wrong', one per line.",
     ),
@@ -269,7 +281,7 @@ _TOOL_NAMES = re.compile(
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
     r"|draft_reply|draft_email|send_email|send_reply|add_tentative_event|remember|forget|memories|recall|export_everything"
     r"|look_at_screen|click_on|show_me|point_at|next_step|clear_drawing|show_3d_model|start_quiz|recent_conversation"
-    r"|do_maths|show_diagram|show_map)\b"
+    r"|do_maths|show_diagram|show_map|news|write_whatsapp|invite_to_event)\b"
 )
 
 
@@ -311,6 +323,7 @@ FACT_TOOLS = frozenset(
         "look_at_screen",
         "do_maths",
         "show_map",
+        "news",
     }
 )
 

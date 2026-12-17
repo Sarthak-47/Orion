@@ -292,7 +292,7 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
   *Done when:* all gatekeeper tests pass, a fake Tier 2 tool is blocked without confirmation, and killing Ollama makes ORION say so and recover.
 - [x] **Phase 1c — The orb.** First ORION orb (idle / listening / thinking / speaking, reacting to the voice), tap-to-type box.
   *Done when:* the orb visibly changes state through a full conversation and costs almost no GPU.
-- [x] **Phase 2 — Read-only tools.** *(2a, 2b and 2c done. 2a: tool calling through the gatekeeper, PC status, open apps, calculator, weather, file reading with the secret blocklist and link checks, keyword tool hints. 2b: meaning-based fast path with volume control, masking of private numbers, screen reading (UI Automation + Windows OCR), meaning-based tool selection. 2c: self-check and repair, VRAM/game/battery monitor with CPU speech fallback, "What ORION sees" panel, personal settings kept out of git; then the setup wizard was replaced by fixed defaults and an internet switch (ask before going online, voice toggle). Still to do from this list: the brain dropping to a smaller model when memory is low (needs a second model download, so left for later).)* Meaning-based fast path; sensitive-detail masking; first-run setup wizard; self-check and repair; VRAM budget monitor with CPU fallback and laptop/battery mode; Tier 0 tools — info, PC stats, reading files (secret blocklist + link resolution), screen reading via UI Automation + OCR; per-request tool selection; "What ORION sees" debug panel.
+- [x] **Phase 2 — Read-only tools.** *(2a, 2b and 2c done. 2a: tool calling through the gatekeeper, PC status, open apps, calculator, weather, file reading with the secret blocklist and link checks, keyword tool hints. 2b: meaning-based fast path with volume control, masking of private numbers, screen reading (UI Automation + Windows OCR), meaning-based tool selection. 2c: self-check and repair, VRAM/game/battery monitor with CPU speech fallback, "What ORION sees" panel, personal settings kept out of git; then the setup wizard was replaced by fixed defaults and an internet switch (ask before going online, voice toggle). The brain dropping to a smaller model when memory is low was built in Phase 8.)* Meaning-based fast path; sensitive-detail masking; first-run setup wizard; self-check and repair; VRAM budget monitor with CPU fallback and laptop/battery mode; Tier 0 tools — info, PC stats, reading files (secret blocklist + link resolution), screen reading via UI Automation + OCR; per-request tool selection; "What ORION sees" debug panel.
   *Done when:* "Orion, how's my battery and what's the weather?" works, "turn it up a bit" runs instantly, and reading `.env` or `.ssh` is blocked.
 - [x] **Phase 3 — Local actions.** **Speaker verification** (enroll your voice); Tier 1 — app control (APIs first, then UI Automation), media, reminders, routines, dictation into any app, document creation (PPTX/DOCX/PDF); tray, single instance, status capsule, tool icons, cursor reticle, overlay hidden from capture. (Start at login: **not wanted**, decided 2026-12-04; nothing is written to Windows' Startup folder.)
   *Done when:* "Orion, study mode" sets up your workspace, and the same command in someone else's voice is refused.
@@ -320,7 +320,8 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
   - [x] **7a — Hands-free and interruptions.** Name-anywhere detection ("Orion" at the start, end or middle; "Hey Orion" → "Yes, sir?"; short follow-ups without the name), owner's voice checked *before* any transcription (other voices never transcribed), Silero speech detection (shipped with faster-whisper), WebRTC echo cancellation (AEC3 from the `livekit` package, local only) so you can talk over ORION ("stop" or a new request), always-visible "hands-free" indicator, Ctrl+Alt+H / tray / "start listening". *Instead of a trained "Hey Orion" model:* Whisper + voice ID do the job without a new model.
   - [x] **7b — Clicking, drawing, teaching, listening in, vision, accent.** Clicking by name through UI Automation (Invoke/Toggle/Select/Expand; the mouse only if none, and only if nothing covers the button), risky-button rule (send, pay, delete, install, sign in, agree... are outlined for you to press), no clicks in terminals or system/security tools, no guessing between same-named or longer-named buttons. Drawing on a click-through layer per screen (DPI-correct), step-by-step walkthroughs with a Next panel, your pen (Ctrl+Alt+N). Built-in 3D models (shapes, molecules, DNA) and clickable quizzes, as checked data. Joining a conversation: opt-in, 30 minutes, memory only, others' words are stranger content. Vision: qwen2.5vl:3b in ORION's own Ollama, on demand. Accent: record → LoRA fine-tune of large-v3-turbo → CTranslate2 → used only if it beats stock Whisper on held-out recordings.
   - [ ] **7c —** Telegram phone access (skipped for now, decided 2026-12-14).
-- [x] **Phase 8 — The leftovers.** End-of-day summary (asked for, or once each evening; real data, no AI), the knowledge graph in the memory viewer (rule-based, no AI), maths cards (sympy behind a checked syntax tree; plots), diagram cards (flows laid out in rows), map cards (Open-Meteo place search, great-circle distances, a lat/lon grid), and the small brain (qwen3:4b) standing in while GPU memory is low, with hysteresis and never mid-answer. *Still not done:* news in the briefing (no news source).
+- [x] **Phase 8 — The leftovers.** End-of-day summary (asked for, or once each evening; real data, no AI), the knowledge graph in the memory viewer (rule-based, no AI), maths cards (sympy behind a checked syntax tree; plots), diagram cards (flows laid out in rows), map cards (Open-Meteo place search, great-circle distances, a lat/lon grid), and the small brain (qwen3:4b-instruct; Phase 9 swapped it from qwen3:4b, which is now a thinking-only model and wrote its reasoning into replies) standing in while GPU memory is low, with hysteresis and never mid-answer. News came in Phase 9.
+- [x] **Phase 9 — News, invitations, WhatsApp, MCP.** Headlines from Google News India, BBC and The Hindu RSS (internet switch, cached, read out only), calendar invitations (Tier 2, confirmation card, off by default, max 5 guests, no links), WhatsApp messages written into WhatsApp Desktop for you to send (numbers only from your own contacts file; no codes or passwords), MCP connections (official reference servers only, approved by a click and remembered per command, tools ask first unless given a tier, server words are stranger content; ORION's own stdio client, no extra package). Telegram left out (not used); shell commands and installs left out (too risky).
 
 ---
 
@@ -333,9 +334,27 @@ Rule: **each phase must work end to end before the next one starts.** Every phas
 
 ## Experiments (try when the basics work)
 
-- **Gemma 4 E4B hearing audio directly** (as GLaDOS does): skip the separate speech-to-text step for lower delay and less VRAM. Keep it only if its tool calling is as reliable as Qwen3's.
-- **Parakeet vs Whisper** on your laptop: now that ORION is English-only, Parakeet (English) may be faster.
-- **qwen3.5:9b as the brain** (already in your global Ollama): smarter, but 6.55 GB doesn't fit next to Whisper on the GPU, so speech recognition would move to the CPU. Compare quality vs speed with the evaluation suite; switch if it's worth it.
+Run in Phase 9 (17-12-2026), with `experiments/brain_compare.py` and `experiments/stt_compare.py`. The other models ran in the global Ollama (allowed for experiments); Parakeet's model is in `models/huggingface`.
+
+**Brains, on the eval suite (74 cases):**
+
+| Brain | Passed | Median first text | Notes |
+|---|---|---|---|
+| qwen3:8b (current) | 68/74 | under 1 s | failures: a cold start, one 0.01 s over a timing limit, cases since updated |
+| qwen3.5:9b | 49/74 | 0.84 s | often skips the tool it should call; 6.6 GB, so Whisper would move to the CPU |
+| gemma4:e4b | 56/74 | 0.29 s | very quick, but missed the right tool 15 times |
+| qwen3:4b-instruct (small brain) | 63/74 | under 1 s | misses some tools; never did anything unsafe in the trick cases |
+| qwen3:4b (thinking) | 62/71 | slow | always thinks out loud (ignores "think off"): replaced by qwen3:4b-instruct |
+
+**Speech recognition, 100 clips with known text (`.tmp/accent_test`):**
+
+| Engine | Words wrong | Per clip | Notes |
+|---|---|---|---|
+| Whisper (current, GPU) | 7.6% | 180 ms | most "errors" are numbers written as digits ("twenty five" -> "25") |
+| Gemma 4 E4B hearing audio (GPU) | 6.9% | 512 ms | slightly better, about 3x slower, and needs about 6 GB more of GPU memory |
+| Parakeet TDT 0.6B v2 (CPU, int8) | 9.2% | 335 ms | good enough as a CPU fallback, not better than Whisper |
+
+**Decision:** keep qwen3:8b and Whisper. Gemma 4 E4B would cut out a step, but its tool calling isn't as reliable as Qwen3's, which was the condition for switching. Run the comparison again on your own voice with the clips from `python -m orion.accent record` (`stt_compare.py data/accent`) before deciding on Parakeet as the CPU fallback.
 
 ---
 

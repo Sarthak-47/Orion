@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0 — Phase 9: news, invitations, WhatsApp, MCP
+
+- **News:** "what's the news?" and two headlines in the briefing, from Google News India, BBC News and The Hindu (public RSS; internet switch; cached 30 minutes; read out only). `[proactive] news`.
+- **Calendar invitations** (`invite_to_event`, Tier 2, off unless `[tools] send_invites = true`): prepared on a confirmation card, sent by Google only on your click. Offered only when you say "invite".
+- **WhatsApp** (`write_whatsapp`): fills in the chat in WhatsApp Desktop; you press Send. Numbers only from your own `data/contacts.toml`.
+- **MCP connections** (`connect_mcp_server`): official reference servers only, each approved by a click (remembered per exact command); their tools ask first unless given a tier; their words are untrusted. ORION's own stdio client, no new package.
+- **Experiments:** `experiments/stt_compare.py` (Whisper vs Parakeet vs Gemma 4 E4B hearing audio) and `experiments/brain_compare.py` (the eval suite with another brain). Results in PLAN.md.
+- New dependency (experiments only): `onnx-asr==0.13.0`.
+- **Small brain fixed:** `small_model` is now `qwen3:4b-instruct`. The `qwen3:4b` tag has become Qwen's thinking-only model, which ignores "thinking off" and spoke its reasoning out loud.
+- Evals: a brain error now gets one more try (as in the app) and then counts as one failed case instead of stopping the run. Cases updated for what ORION can now do (WhatsApp, news).
+
 ## 0.19.0 — Phase 8: the leftovers
 
 - **End-of-day summary:** "how was my day?" / "wrap up my day", and once each evening (`[proactive] evening_summary = "21:00"`) if you've used ORION in the last 3 hours. From your data, no AI.

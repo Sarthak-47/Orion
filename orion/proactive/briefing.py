@@ -52,6 +52,8 @@ class DayData:
     urgent: list[Email] = field(default_factory=list)
     mail_note: str = ""
     reminders: list[tuple[datetime, str]] = field(default_factory=list)
+    news: list = field(default_factory=list)  # Headline: other people's words, read out only
+    news_note: str = ""
 
 
 def greeting(now: datetime) -> str:
@@ -110,6 +112,12 @@ def build(day: DayData, mask: Callable[[str], str] = lambda s: s) -> tuple[str, 
         lines += [f"Urgent: {mask(m.sender)[:40]}: {mask(m.subject)[:70]}" for m in day.urgent[:5]]
     else:
         lines.append("Email: nothing urgent")
+
+    if day.news:
+        said.append("In the news: " + "; ".join(mask(h.title)[:120] for h in day.news[:2]) + ".")
+        lines += [f"News ({h.source}): {mask(h.title)[:110]}" for h in day.news[:6]]
+    elif day.news_note:
+        lines.append(f"News: {day.news_note}")
 
     if day.reminders:
         first_at, first_text = day.reminders[0]

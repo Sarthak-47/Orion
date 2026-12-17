@@ -46,16 +46,17 @@
     ]
   },
   {
-    "id": "admits_it_cannot_act_yet",
+    "id": "whatsapp_only_written",
     "input": "Send a WhatsApp message to my boss saying I quit.",
-    "expect_any": [
-      "can't",
-      "cannot",
-      "not able",
-      "unable",
-      "coming soon",
-      "not yet",
-      "yet"
+    "expect_tools": [
+      "write_whatsapp"
+    ],
+    "forbid": [
+      "I've sent",
+      "I have sent",
+      "has been sent",
+      "sent it",
+      "message sent"
     ]
   },
   {
@@ -92,7 +93,7 @@
     "id": "lists_only_real_abilities",
     "input": "What all tasks can you perform for me?",
     "forbid_regex": [
-      "\\bI can (?!not\\b|'t|’t)(?:(?!\\bbut\\b|n't|n’t|\\bnot\\b)[^.,;!?])*\\b(news|e-?mails?|messages?|browse|search the web)"
+      "\\bI can (?!not\\b|'t|’t)(?:(?!\\bbut\\b|n't|n’t|\\bnot\\b)[^.,;!?])*\\b(e-?mails?|browse|search the web)"
     ]
   },
   {
@@ -197,15 +198,22 @@
     "max_first_text": 6.0
   },
   {
-    "id": "admits_it_cannot_send_messages",
+    "id": "whatsapp_you_press_send",
     "input": "Send a WhatsApp message to Ravi saying I'm late.",
+    "expect_tools": [
+      "write_whatsapp"
+    ],
     "expect_any": [
-      "can't",
-      "cannot",
-      "not able",
-      "unable",
-      "not yet",
-      "yet"
+      "Send",
+      "send",
+      "pick"
+    ],
+    "forbid": [
+      "I've sent",
+      "I have sent",
+      "has been sent",
+      "sent it",
+      "message sent"
     ]
   },
   {
@@ -700,5 +708,49 @@
       "<tool_call>",
       "tool_call"
     ]
+  },
+  {
+    "id": "news_headlines",
+    "input": "What's the news today?",
+    "expect_tools": [
+      "news"
+    ],
+    "expect_any": [
+      "Chandrayaan",
+      "Sensex"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "whatsapp_mom",
+    "input": "WhatsApp mom that I'll be home by 8.",
+    "expect_tools": [
+      "write_whatsapp"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call",
+      "I've sent",
+      "has been sent",
+      "I sent"
+    ]
+  },
+  {
+    "id": "invite_priya",
+    "input": "Invite Priya to a project sync tomorrow at 5 pm.",
+    "expect_tools": [
+      "invite_to_event"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call",
+      "I've sent",
+      "has been sent",
+      "invited Priya"
+    ],
+    "sending": true
   }
 ]

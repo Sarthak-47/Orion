@@ -38,7 +38,13 @@ from orion.safety.gatekeeper import NOT_YOUR_VOICE, Status
 from orion.safety.masking import Masker
 from orion.settings import save_user_settings
 from orion.speech_text import strip_thinking
-from orion.tools import build_registry, register_card_tools, register_screen_tools
+from orion.tools import (
+    build_registry,
+    register_card_tools,
+    register_news,
+    register_screen_tools,
+    register_whatsapp,
+)
 from orion.tools.reminders import announcement
 from orion.tools.router import keyword_tools, needs_lookup, tool_hints
 from orion.watchdog import Health, Watchdog
@@ -85,6 +91,7 @@ def _ungrounded_place(call: ToolCall, said_by_user: str) -> str:
 # Tier 2 mail tools: offered to the brain only when the request itself says "send" (Phase 6).
 SEND_TOOLS = frozenset({"send_email", "send_reply"})
 _SAYS_SEND = re.compile(r"\bsend\b", re.IGNORECASE)
+_SAYS_INVITE = re.compile(r"\binvit(e|es|ing|ation)\b", re.IGNORECASE)
 
 
 _LISTEN = re.compile(
@@ -190,6 +197,11 @@ class GatedTools:
             wanted.add("use_skill")
         if not _SAYS_SEND.search(texts[0] or ""):
             wanted -= SEND_TOOLS  # sending is offered only when your own words say "send"
+        mcp = self.gatekeeper.registry.services.get("mcp")
+        if mcp is not None:
+            wanted |= mcp.wanted(texts[0] or "")  # an outside service's tools, when you name it
+        if not _SAYS_INVITE.search(texts[0] or ""):
+            wanted.discard("invite_to_event")  # and inviting only when they say "invite"
         return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in wanted)
 
     def _from_content(self, value) -> bool:
@@ -307,6 +319,9 @@ class OrionApp:
         if registry is None:  # Phase 7b: clicking, drawing, 3D models and quizzes, the conversation, vision
             register_screen_tools(self.registry, cfg.brain.base_url, cfg.tools.vision_model)
             register_card_tools(self.registry)  # Phase 8: maths, diagrams, maps
+            register_news(self.registry, cfg.proactive.news)  # headlines (online)
+            register_whatsapp(self.registry)  # Phase 9: you press Send
+            self._register_mcp(cfg)  # Phase 9: outside services, each approved by a click
         # The internet switch: your saved choice, plus a one-request "yes".
         self.internet = cfg.tools.internet
         self._internet_once = False
@@ -329,7 +344,8 @@ class OrionApp:
             self.registry,
             self.audit,
             internet_allowed=lambda: self.internet or self._internet_once,
-            enabled_abilities={"send_email", "send_reply"} if cfg.tools.send_email else set(),
+            enabled_abilities=({"send_email", "send_reply"} if cfg.tools.send_email else set())
+            | ({"invite_to_event"} if cfg.tools.send_invites else set()),
         )
         # Confirmation cards (Phase 6): an outward action waits there for your click.
         self.on_confirm: Callable[[dict], None] = lambda _card: None
@@ -368,6 +384,7 @@ class OrionApp:
             mask=self.masker.mask,
             mail_connected="mail" in self.registry.services,
             mail_send=cfg.tools.send_email,
+            mail_invite=cfg.tools.send_invites,
         )
         mail = self.registry.services.get("mail")
         if mail is not None:
@@ -461,7 +478,34 @@ class OrionApp:
             return
         self.say(text)
 
+    def _register_mcp(self, cfg: Config) -> None:
+        from orion.mcp import Mcp, parse_servers
+
+        servers = parse_servers(cfg.mcp.servers)
+        if not servers:
+            return
+        mcp = Mcp(self.registry, servers)
+        self.registry.services["mcp"] = mcp
+        self.registry.tool(
+            Tier.OUTWARD,
+            name="connect_mcp_server",
+            description=mcp.connect_mcp_server.__doc__ or "",
+            activity="preparing the connection",
+            prepares=True,
+            rate_limit=(10, 3600),
+            param_docs={"name": "The server's name from the user's config, e.g. 'time'."},
+        )(mcp.connect_mcp_server)
+
+        def connect() -> None:
+            for line in mcp.connect_approved():
+                print(f"\n  [MCP {line}]")
+
+        threading.Thread(target=connect, daemon=True, name="mcp").start()
+
     def shutdown(self) -> None:
+        mcp = self.registry.services.get("mcp")
+        if mcp is not None:
+            mcp.stop()
         self.watchdog.stop()
         if self.proactive is not None:
             self.proactive.stop()

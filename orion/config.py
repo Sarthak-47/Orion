@@ -15,7 +15,7 @@ class BrainConfig:
     model: str = "qwen3:8b"
     # Stands in for the brain while GPU memory is low (a game, a big app), and steps back when there's room.
     # "" for never. Download it with: python -m orion --get-small-brain
-    small_model: str = "qwen3:4b"
+    small_model: str = "qwen3:4b-instruct"  # the instruct one: "qwen3:4b" always thinks out loud
     host: str = "127.0.0.1"
     port: int = 11435
     ollama_exe: str = ""
@@ -121,6 +121,9 @@ class ProactiveConfig:
     # Your day wrapped up, once each evening from this time (if you've used ORION today); "" for never.
     # "How was my day?" gives it at any time.
     evening_summary: str = "21:00"
+    # Headlines in the briefing and for "what's the news?" (online: the internet switch applies).
+    # Any of "google_india", "bbc", "the_hindu"; [] for no news.
+    news: list[str] = field(default_factory=lambda: ["google_india", "bbc", "the_hindu"])
 
 
 @dataclass
@@ -142,9 +145,25 @@ class ToolsConfig:
     # Sending email (Phase 6). Off: ORION only saves drafts. On: it can prepare an email or reply, which goes
     # out only when you click Send on its confirmation card (with your PIN, if set; at most 5 an hour).
     send_email: bool = False
+    # Calendar invitations (Phase 9). Off: ORION only adds tentative events with no guests. On: it can prepare
+    # an invitation, which goes out only when you click Send on its confirmation card.
+    send_invites: bool = False
     # Seeing pictures, charts and diagrams on screen (Phase 7b): a small vision model in ORION's own Ollama.
     # "" turns it off. Download it with: python -m orion --get-vision
     vision_model: str = "qwen2.5vl:3b"
+
+
+@dataclass
+class McpConfig:
+    # Outside services through MCP (Phase 9): only the official reference servers, each connected after your
+    # click on a confirmation card. Their tools ask before every use unless you give a tool a tier here.
+    # Example (in config/orion.toml):
+    #   [[mcp.servers]]
+    #   name = "time"
+    #   command = "uvx"
+    #   args = ["mcp-server-time", "--local-timezone=Asia/Kolkata"]
+    #   tiers = { get_current_time = "read" }
+    servers: list[dict] = field(default_factory=list)
 
 
 @dataclass
@@ -160,6 +179,7 @@ class Config:
     listen: ListenConfig = field(default_factory=ListenConfig)
     memory: MemoryConfig = field(default_factory=MemoryConfig)
     proactive: ProactiveConfig = field(default_factory=ProactiveConfig)
+    mcp: McpConfig = field(default_factory=McpConfig)
 
 
 def _fill(section_cls: type, values: dict[str, Any]) -> Any:

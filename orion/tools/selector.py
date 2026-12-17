@@ -31,6 +31,8 @@ GROUPS: dict[str, list[str]] = {
     "drawing": ["show_me", "point_at", "next_step", "clear_drawing"],
     "teaching": ["show_3d_model", "start_quiz", "show_diagram"],
     "places": ["show_map", "weather"],
+    "news": ["news"],
+    "messages": ["write_whatsapp"],
     "conversation": ["recent_conversation"],
     "mail": [
         "check_inbox",
@@ -42,7 +44,7 @@ GROUPS: dict[str, list[str]] = {
         "send_email",
         "send_reply",
     ],
-    "calendar": ["calendar_events", "free_time", "add_tentative_event"],
+    "calendar": ["calendar_events", "free_time", "add_tentative_event", "invite_to_event"],
     "memory": ["remember", "forget", "memories", "recall", "export_everything"],
     "volume": ["volume_status", "volume_up", "volume_down", "set_volume", "mute", "unmute"],
 }
@@ -169,6 +171,17 @@ EXAMPLES: dict[str, list[str]] = {
         "make a flowchart of the login process",
         "show me how photosynthesis works as a diagram",
     ],
+    "messages": [
+        "whatsapp mom that I'll be late",
+        "send a whatsapp to Rahul saying happy birthday",
+        "message Priya on whatsapp",
+    ],
+    "news": [
+        "what's the news today",
+        "any headlines",
+        "what's happening in the world",
+        "tell me the top stories",
+    ],
     "places": [
         "show Pune and Mumbai on a map",
         "how far is Delhi from Agra",
@@ -214,6 +227,7 @@ EXAMPLES: dict[str, list[str]] = {
         "am I busy this evening",
         "add gym to my calendar tomorrow at 6",
         "block an hour on friday to study DBMS",
+        "invite Priya to a project sync tomorrow at 5",
         "put the dentist on my calendar for monday at 11",
     ],
     "memory": [

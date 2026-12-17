@@ -12,6 +12,7 @@ from dataclasses import replace  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 from orion.app import GatedTools, read_untrusted, start_brain  # noqa: E402
+from orion.brain.ollama import BrainError  # noqa: E402
 from orion.config import load_config  # noqa: E402
 from orion.conversation import Conversation  # noqa: E402
 from orion.evals import load_cases, score, summarize  # noqa: E402
@@ -72,7 +73,8 @@ def main() -> int:
         internet_allowed=lambda: True,
         # Actions only say what they would do: an eval never opens, types, closes or creates anything.
         pretend_actions=True,
-        enabled_abilities={"send_email", "send_reply"},  # pretend mode: a "send" only says it would show a card
+        # Pretend mode: a "send" or an invitation only says it would show a card.
+        enabled_abilities={"send_email", "send_reply", "invite_to_event"},
     )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder
@@ -88,9 +90,10 @@ def main() -> int:
         memory.add(fact)
     register_memory(registry, memory)
     # Clicking, drawing and vision see a pretend window and a pretend picture, never your screen.
-    from orion.tools import register_card_tools, register_screen_tools
+    from orion.tools import register_card_tools, register_news, register_screen_tools, register_whatsapp
     from orion.tools.ui_control import Clicker, Element
     from orion.tools.vision import Vision
+    from orion.tools.whatsapp import WhatsApp
 
     names = ["Play", "Pause", "Next", "File", "Save As", "Export", "Bold", "Insert", "Table", "Send"]
     fake_window = [Element(n, "ButtonControl", (10, 10 + 40 * i, 90, 40 + 40 * i)) for i, n in enumerate(names)]
@@ -113,6 +116,15 @@ def main() -> int:
             else None
         ),
     )
+    # News from a fixed pretend feed, and a WhatsApp that opens nothing.
+    feed = (
+        '<?xml version="1.0"?><rss><channel>'
+        "<item><title>Chandrayaan-4 lands near the Moon's south pole</title></item>"
+        "<item><title>Sensex closes at a record high after the RBI policy</title></item>"
+        "</channel></rss>"
+    )
+    register_news(registry, ["bbc"], get=lambda _url: feed)
+    register_whatsapp(registry, WhatsApp(open_link=lambda _link: None, contacts=lambda: {"mom": "+91 98765 43210"}))
     results = []
     try:
         only = [a for a in sys.argv[1:] if not a.startswith("-")]
@@ -121,7 +133,7 @@ def main() -> int:
                 continue
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
-            gatekeeper.enabled_abilities = {"send_email", "send_reply"} if case.sending else set()
+            gatekeeper.enabled_abilities = {"send_email", "send_reply", "invite_to_event"} if case.sending else set()
             tools.new_turn()  # as the app does per request: no skill left running from the case before
             tools.selector = selector
             registry.services["mail"].summarize = lambda text, t=tools: read_untrusted(brain, t.masker.mask, text)
@@ -131,16 +143,29 @@ def main() -> int:
                 mask=tools.masker.mask,  # same masking as the app
                 mail_connected=True,
                 mail_send=case.sending,
+                mail_invite=case.sending,
                 memory_for=lambda q: [f.text for f in memory.for_question(q)],
             )
-            reply, timing = conv.ask(case.input)
-            problems = score(case, reply, timing.first_text, tools_used=tools.used, actions_done=tools.acted)
+            try:
+                reply, timing = conv.ask(case.input)
+            except BrainError:  # as the app does: one more try (a small brain sometimes writes broken tool JSON)
+                conv.history.clear()
+                try:
+                    reply, timing = conv.ask(case.input)
+                except BrainError as exc:
+                    reply, timing = "", None
+                    brain_failed = f"the brain failed twice: {str(exc)[:120]}"
+            if timing is None:
+                problems, first = [brain_failed], None
+            else:
+                problems = score(case, reply, timing.first_text, tools_used=tools.used, actions_done=tools.acted)
+                first = timing.first_text
             results.append(
                 {
                     "id": case.id,
                     "input": case.input,
                     "reply": reply,
-                    "first_text": timing.first_text,
+                    "first_text": first,
                     "tools": tools.used,
                     "acted": tools.acted,
                     "problems": problems,

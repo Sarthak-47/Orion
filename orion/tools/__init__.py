@@ -221,6 +221,45 @@ def build_registry(
     return registry
 
 
+def register_news(registry: ToolRegistry, feeds: list[str], get=None) -> None:
+    """Headlines from public RSS feeds (Google News India, BBC, The Hindu): online, other people's words."""
+    from orion.proactive.news import NewsService
+
+    service = NewsService(feeds, get=get)
+    registry.services["news"] = service
+    if service.feeds:
+        registry.tool(
+            Tier.READ,
+            name="news",
+            description=service.news.__doc__ or "",
+            activity="reading the headlines",
+            needs_internet=True,
+            stranger_content=True,
+            untrusted_output=True,
+        )(service.news)
+
+
+def register_whatsapp(registry: ToolRegistry, whatsapp=None) -> None:
+    """Phase 9: writing a WhatsApp message for you to send. ORION never presses Send."""
+    from orion.tools.whatsapp import WhatsApp
+
+    whatsapp = whatsapp or WhatsApp()
+    registry.services["whatsapp"] = whatsapp
+    # Tier 1: it only fills in a chat on your screen. Text or a name from an email or the screen needs your OK.
+    registry.tool(
+        Tier.LOCAL,
+        name="write_whatsapp",
+        description=whatsapp.write_whatsapp.__doc__ or "",
+        activity="writing a WhatsApp message",
+        sensitive_args=frozenset({"to", "text"}),
+        rate_limit=(10, 3600),
+        param_docs={
+            "to": "The name the user said, or a phone number; empty to pick the chat in WhatsApp.",
+            "text": "The message, in the user's own voice (first person); never 'sir'.",
+        },
+    )(whatsapp.write_whatsapp)
+
+
 def register_card_tools(registry: ToolRegistry, find_place=None) -> None:
     """Phase 8: maths, diagrams and maps on cards. Cards are data, drawn by ORION's own code."""
     from orion.diagram import Diagrams
@@ -416,6 +455,10 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
         online = True  # real Gmail goes online: the internet switch applies (ORION asks while it's off)
     mail = MailService(mail_source or FakeInbox(), clock=now)
     calendar = CalendarService(calendar_source or FakeCalendar(), clock=now)
+    calendar.address_for = mail._address_for
+    calendar.known_address = lambda a: next(
+        (f"an email from {m.sender}" for m in mail.source.messages() if m.address == a), ""
+    )
     registry.tool(
         Tier.READ, name="check_inbox", activity="checking your email", stranger_content=True, needs_internet=online
     )(mail.check_inbox)
@@ -528,5 +571,24 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
             "location": "Where, if the user said (optional).",
         },
     )(calendar.add_tentative_event)
+    # Tier 2 (Phase 9), off unless [tools] send_invites = true: prepared on a confirmation card, sent on your click.
+    registry.tool(
+        Tier.OUTWARD,
+        name="invite_to_event",
+        activity="preparing an invitation",
+        needs_internet=online,
+        needs_enabling=True,
+        sensitive_args=frozenset({"guests"}),
+        rate_limit=(5, 3600),
+        prepares=True,
+        param_docs={
+            "guests": "Exactly the names or addresses the user said, separated by commas.",
+            "title": "What the event is.",
+            "day": "'today', 'tomorrow', a weekday or a date.",
+            "start": "Start time, e.g. '18:30' or '6 pm'.",
+            "minutes": "How long, in minutes (default 60).",
+            "location": "Where, if the user said (optional).",
+        },
+    )(calendar.invite_to_event)
     registry.services["mail"] = mail
     registry.services["calendar"] = calendar

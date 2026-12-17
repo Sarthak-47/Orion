@@ -98,6 +98,7 @@ class Conversation:
     fillers: FillerPicker = field(default_factory=FillerPicker)
     mail_connected: bool = False  # mail and calendar tools are there (tells the brain it can use them)
     mail_send: bool = False  # sending is switched on (Phase 6): always through a confirmation card
+    mail_invite: bool = False  # invitations are switched on (Phase 9): also through a confirmation card
     # Memory: what ORION remembers that matters for a question (None: memory is off).
     memory_for: Callable[[str], list[str]] | None = None
 
@@ -137,6 +138,7 @@ class Conversation:
         prompt = system_prompt(
             mail=self.mail_connected,
             mail_send=self.mail_connected and self.mail_send,
+            mail_invite=self.mail_connected and self.mail_invite,
             memory=self.memory_for is not None,
             memories=self.remembered(user_text),
             earlier=self.earlier_requests(),

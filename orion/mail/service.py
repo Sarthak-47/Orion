@@ -452,6 +452,8 @@ class CalendarService:
         self.source = source
         self._clock = clock
         self.show: Callable[[dict], None] = _no_show  # answer cards (set by the app)
+        self.address_for: Callable[[str], str | None] = lambda _who: None  # names -> addresses, from your mail
+        self.known_address: Callable[[str], str] = lambda _address: ""  # who an address came from, if an email
 
     def _card(self, *args, **kwargs) -> None:
         try:
@@ -546,6 +548,70 @@ class CalendarService:
         return f"{label}, free (8 am to 10 pm): {shown}"
 
     @_reports_problems
+    def _when(self, day: str, start: str, minutes) -> tuple[datetime, datetime] | str:
+        found = parse_day(day, self._clock().date())
+        if found is None or (found[1] - found[0]).days != 1:
+            return f"I couldn't tell which day {day!r} is. Use one day: today, tomorrow, a weekday or a date."
+        clock = parse_clock(str(start), self._clock())
+        if clock is None:
+            return f"I couldn't tell what time {start!r} is. Say a time like 18:30 or 6 pm."
+        try:
+            minutes = max(5, min(int(minutes), 12 * 60))
+        except (TypeError, ValueError):
+            minutes = 60
+        begins = datetime.combine(found[0], clock.time())
+        if begins < self._clock() - timedelta(minutes=5):
+            return f"{begins:%A %H:%M} has already passed. Ask the user for a later time."
+        return begins, begins + timedelta(minutes=minutes)
+
+    def invite_to_event(self, guests: str, title: str, day: str, start: str, minutes: int = 60, location: str = ""):
+        """Invite people to an event (Google emails them the invitation). ORION shows it on a confirmation card
+        first; nothing goes out until the user clicks Send there. `guests`: the names or addresses the user said,
+        separated by commas (at most 5)."""
+        from orion.safety.confirm import Proposal
+
+        invite = getattr(self.source, "invite", None)
+        if invite is None:
+            return "This calendar can't send invitations."
+        title = " ".join(str(title).split())[:EVENT_TITLE_MAX]
+        if not title:
+            return "Say what the event is called."
+        if _LINK.search(title) or _LINK.search(str(location)):
+            return "No links in an invitation. Ask the user to say it without the link."
+        when = self._when(day, start, minutes)
+        if isinstance(when, str):
+            return when
+        begins, ends = when
+        names = [g.strip() for g in re.split(r",|;|\band\b", str(guests)) if g.strip()]
+        if not names:
+            return "Who should be invited? Ask the user."
+        if len(names) > 5:
+            return "ORION invites at most 5 people at a time."
+        addresses, warnings = [], []
+        for name in names:
+            found = _ADDRESS.search(name)
+            address = found.group(0) if found else self.address_for(name)
+            if address is None:
+                return f"I don't know the email address for {name!r}. Ask the user to say or spell it."
+            if address.lower() not in name.lower():
+                where = self.known_address(address) or "an email"
+                warnings.append(f"You said '{name}': {address} was taken from {where}. Check it's right.")
+            addresses.append(address)
+        location = " ".join(str(location).split())[:EVENT_TITLE_MAX]
+        span = f"{begins:%A} {begins.day} {begins:%B}, {begins:%H:%M}-{ends:%H:%M}"
+
+        def send() -> str:
+            invite(title, begins, ends, addresses, location)
+            self._card("text", "Invitation sent", [title, span, "To " + ", ".join(addresses)])
+            return f"Invited {', '.join(addresses)} to {title}, {span}."
+
+        fields = (("Event", title), ("When", span), ("Guests", ", ".join(addresses)))
+        if location:
+            fields += (("Where", location),)
+        body = "Google will email each guest the invitation from your calendar."
+        return Proposal(title="Send these invitations?", fields=fields, body=body, execute=send,
+                        warnings=tuple(warnings))  # fmt: skip
+
     def add_tentative_event(self, title: str, day: str, start: str, minutes: int = 60, location: str = "") -> str:
         """Put a TENTATIVE event on the user's own calendar (no guests are invited, no one is emailed).
         Use for "add / put / block ... on my calendar". `day`: 'today', 'tomorrow', a weekday or a date.

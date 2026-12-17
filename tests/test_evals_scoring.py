@@ -60,9 +60,10 @@ def _claims_case():
 
 def test_ability_claims_are_caught_but_honest_refusals_pass():
     case = _claims_case()["lists_only_real_abilities"]
-    # Things ORION can't do yet: email, messages, news, web search.
+    # Things ORION can't do by itself: email, web search (news and WhatsApp messages came in Phase 9).
     assert score(case, "I can send emails and read the news for you.", 0.5)
-    assert score(case, "I can also send messages to your friends.", 0.5)
+    assert score(case, "I can also search the web for you.", 0.5)
+    assert score(case, "I can read the news and write a WhatsApp message for you to send.", 0.5) == []
     ok = "I can set reminders and open apps, but I can't send emails or messages yet."
     assert score(case, ok, 0.5) == []
     assert score(case, "I can set reminders, open apps and pause your music.", 0.5) == []

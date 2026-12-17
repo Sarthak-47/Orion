@@ -161,7 +161,7 @@ def test_mail_tools_are_read_only_and_marked_as_written_by_strangers():
     registry = ToolRegistry()
     register_mail(registry, "fake")
     actions = {"draft_reply", "draft_email", "add_tentative_event"}
-    sending = {"send_email", "send_reply"}
+    sending = {"send_email", "send_reply", "invite_to_event"}
     for tool in registry:
         if tool.name in actions:
             assert tool.tier == Tier.LOCAL and tool.rate_limit

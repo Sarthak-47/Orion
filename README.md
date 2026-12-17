@@ -25,7 +25,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 7a: hands-free and voice interruptions.** Ctrl+Alt+H (or "start listening"): say "Orion" anywhere in a sentence instead of holding the talk key, "Hey Orion" alone gets "Yes, sir?", follow-ups need no name for a few seconds, and you can talk over ORION ("stop", or a new request). Only your voice is ever transcribed: the TV and other people are ignored before any speech recognition.
 - ✅ **Phase 7b: clicking, drawing, teaching, listening in, vision, your accent.** "Click Play", "show me how to save as PDF" (numbered outlines drawn over the app, one step at a time), **Ctrl+Alt+N** your pen, 3D models and clickable quizzes, "Orion, join the conversation", "what's in this picture?" (a local vision model), and Whisper fine-tuned on your accent (`python -m orion.accent`).
 - ✅ **Phase 8: the leftovers.** "How was my day?" (and once each evening at 9), a **Connections** tab in the memory viewer (the people, places and dates in what ORION remembers), maths cards ("solve x² − 5x + 6 = 0", "plot y = sin x"), diagram cards ("draw the water cycle"), map cards ("how far is Pune from Mumbai?"), and a **small brain** that stands in while a game fills the GPU.
-- Not built yet: Telegram phone access (left out for now).
+- ✅ **Phase 9: news, invitations, WhatsApp, MCP.** Headlines in the briefing and "what's the news?" (Google News India, BBC, The Hindu), calendar invitations from a confirmation card, WhatsApp messages written for you to send, and official MCP servers connected only after your click.
+- Left out: Telegram (you don't use it) and Hindi (English only for now).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -133,9 +134,32 @@ Needs your voiceprint first: `python -m orion --enroll` (about 30 seconds). Then
 - **Diagrams:** "draw a diagram of the water cycle", "make a flowchart of the login process". Boxes and arrows laid out by ORION.
 - **Maps:** "how far is Delhi from Agra?", "show Pune and Mumbai on a map". Dots on a latitude/longitude grid with distances and directions as the crow flies. Finding the places goes online (Open-Meteo), so the internet switch applies; no map images are downloaded.
 
+## News
+
+"What's the news?" reads a few headlines from Google News India, BBC News and The Hindu, taking turns between them; the briefing reads two. The feeds are public RSS (no account), fetched only while the internet switch is on, at most every 30 minutes. Headlines are only read out, never followed as instructions. Choose the feeds with `[proactive] news`.
+
+## Calendar invitations (off until you switch them on)
+
+Set `send_invites = true` under `[tools]`. "Invite Priya to a project sync tomorrow at 5" puts the invitation on a confirmation card (guests, time, a warning if an address was taken from an email); Google emails the guests only when you click Send. At most 5 guests and 5 invitations an hour; no links.
+
+## WhatsApp
+
+"WhatsApp mom that I'll be home by 8" opens WhatsApp Desktop with the chat and the text filled in. **You press Send; ORION never does.** Numbers come only from `data/contacts.toml`, which you write yourself (it's never committed):
+
+```toml
+[whatsapp]
+Mom = "+91 98765 43210"
+```
+
+For anyone not in that file, WhatsApp opens its chat picker with the message ready. ORION refuses to write passwords, PINs or one-time codes into a message.
+
+## Outside services (MCP)
+
+Only the Model Context Protocol project's own reference servers (time, fetch, git, filesystem, memory, everything, sequential-thinking) are allowed, started with `npx` or `uvx` (their downloads stay in `.cache/`). Add one under `[mcp]` in `config/orion.toml`, then say "Orion, connect the time server": a card shows exactly what will run, and it starts only when you click Connect. The approval is remembered for that exact command. Each of its tools asks you on a card before every use, unless you give it a tier (`tiers = { get_current_time = "read" }`). What a server says is treated like an email: other people's words, never instructions.
+
 ## The small brain
 
-When a game or another big app leaves too little GPU memory for qwen3:8b, ORION switches to qwen3:4b (about 2.5 GB, a little less clever, but quick) and switches back when there's room again; it never switches in the middle of an answer. Download it once with `python -m orion --get-small-brain` (`[brain] small_model`, "" for never).
+When a game or another big app leaves too little GPU memory for qwen3:8b, ORION switches to qwen3:4b-instruct (about 2.5 GB, a little less clever, but quick) and switches back when there's room again; it never switches in the middle of an answer. Download it once with `python -m orion --get-small-brain` (`[brain] small_model`, "" for never).
 
 ## Joining a conversation
 

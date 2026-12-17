@@ -98,6 +98,14 @@ class FakeCalendar:
         self.added.append(event)
         return event
 
+    def invite(self, title: str, start: datetime, end: datetime, guests: list[str], location: str = "") -> Event:
+        event = Event(
+            id=f"inv{len(self.added) + 1:02d}", title=title, start=start, end=end, location=location,
+            attendees=tuple(guests),
+        )  # fmt: skip
+        self.added.append(event)
+        return event
+
     def events(self, start: datetime, end: datetime) -> list[Event]:
         today = self._clock().date()
         out = []
