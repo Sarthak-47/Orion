@@ -27,6 +27,7 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 8: the leftovers.** "How was my day?" (and once each evening at 9), a **Connections** tab in the memory viewer (the people, places and dates in what ORION remembers), maths cards ("solve x² − 5x + 6 = 0", "plot y = sin x"), diagram cards ("draw the water cycle"), map cards ("how far is Pune from Mumbai?"), and a **small brain** that stands in while a game fills the GPU.
 - ✅ **Phase 9: news, invitations, WhatsApp, MCP.** Headlines in the briefing and "what's the news?" (Google News India, BBC, The Hindu), calendar invitations from a confirmation card, WhatsApp messages written for you to send, and official MCP servers connected only after your click.
 - ✅ **Phase 10: web search, files, PC, to-dos, coding help.** "Search the web for ...", "read the second result", "tidy my Downloads" (undoable), rename and Recycle Bin, brightness, lock, shut down or restart on a card, your to-do list (Ctrl+Alt+L), notes, Pomodoro, "retry the ones I missed" in quizzes, accepting or declining invitations on a card, git status and project summaries.
+- ✅ **Circle while talking, pinned cards.** Hold the talk key and draw a loop round something on screen with the mouse: its text goes with what you say. Pin a card to keep it on screen; double-click a card to make it wider.
 - Left out: Telegram (you don't use it), shell commands and installing apps (too risky), and Hindi (English only for now).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
@@ -63,7 +64,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. **Ctrl+Alt+N** draw on the screen (Esc wipes it). **Ctrl+Alt+L** your to-do list. The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area (or circle it while you talk). **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. **Ctrl+Alt+N** draw on the screen (Esc wipes it). **Ctrl+Alt+L** your to-do list. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -232,7 +233,8 @@ That's it: ORION now uses your real mail and calendar (`mail = "gmail"` is saved
 - **Weekly sign-in:** Google ends logins of apps in Testing after 7 days. ORION tells you when it's ending; sign in again from the tray menu (**Connect Google**) or with `--connect-google`.
 - **Internet:** reading Gmail needs the internet, so while the internet switch is off ORION asks first, as for any online task.
 - **Safety:** everything in an email or an invite is treated as someone else's words. It is summarised by a brain call that can't act, and in a request that read an email or your calendar ORION takes no action, except a draft reply or a tentative event that *your own words* asked for ("read Priya's email and draft a reply"). A draft to an address that only an email gave is never saved without your OK, and events can't contain web addresses.
-- **Answer cards** stay in the top-right corner until you close them (the x, **Esc**, or **Clear cards** in the tray); at most three at a time. Turn them off with `cards = false` under `[ui]`.
+- **Answer cards** stay in the top-right corner until you close them (the x, **Esc**, or **Clear cards** in the tray); at most three at a time. **Pin** a card (the pin next to the x) to keep it: new cards never push it off and Esc leaves it, only its x closes it (up to three pinned). **Double-click** a card to make it wider. Turn cards off with `cards = false` under `[ui]`.
+- **Circle while you talk:** hold the talk key, say "what does this mean?", and draw a loop round the thing with the mouse before letting go. The text inside your loop is read (Windows OCR, like Ctrl+Alt+P) and goes with your question as other people's words. While the talk key is held the mouse draws instead of clicking. Turn it off with `circle_while_talking = false` under `[ui]`.
 
 ## Development
 

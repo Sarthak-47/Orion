@@ -130,12 +130,12 @@ class CardPainter:
     def _wrapped(self, font: str, text: str, width: int) -> int:
         return self.fm[font].boundingRect(QRect(0, 0, width, 10_000), Qt.TextFlag.TextWordWrap, text).height()
 
-    def layout(self, card: dict, left: int, top: int, width: int, closable: bool = True) -> Laid:
+    def layout(self, card: dict, left: int, top: int, width: int, closable: bool = True, buttons: int = 1) -> Laid:
         inner = width - 2 * PAD
         x0 = left + PAD
         y = top + PAD
         parts: list[tuple[str, QRect, str]] = []
-        title_w = inner - (CLOSE if closable else 0)
+        title_w = inner - (CLOSE * buttons if closable else 0)
         h = self._wrapped("title", card["title"], title_w)
         parts.append(("title", QRect(x0, y, title_w, h), card["title"]))
         y += h + 8

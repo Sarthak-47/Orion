@@ -337,6 +337,7 @@ class OrbUi:
         latest_trace: Callable[[], object] = lambda: None,
         tray: TrayActions | None = None,
         on_area: Callable[[str], None] = lambda _text: None,
+        on_circle: Callable[[str], None] = lambda _text: None,
         on_ui: Callable[..., None] = lambda *_args: None,
     ) -> None:
         self.cfg = cfg
@@ -362,6 +363,14 @@ class OrbUi:
         self.picker.picked.connect(
             lambda rect: threading.Thread(target=lambda: on_area(read_area(rect)), daemon=True).start()
         )
+        # Circle while you talk: a drawing layer shown only while the talk key is held.
+        from orion.ui.circle import CircleLayer
+
+        self.circle = CircleLayer() if getattr(cfg, "circle_while_talking", True) else None
+        if self.circle is not None:
+            self.circle.picked.connect(
+                lambda rect: threading.Thread(target=lambda: on_circle(read_area(rect)), daemon=True).start()
+            )
         self.capsule_model = CapsuleModel()
         self.capsule = Capsule(self.capsule_model, presence.look) if cfg.capsule else None
         self.cards = CardStack() if getattr(cfg, "cards", True) else None
@@ -429,6 +438,8 @@ class OrbUi:
             extra.append(self.capsule)
         if self.cards is not None:
             extra.append(self.cards)
+        if self.circle is not None:
+            extra.append(self.circle)
         extra += [*self.overlay.windows(), self.model_window, self.quiz_window]
         return [self.orb, self.box, self.debug, self.desk, self.memory_window, self.confirm, *extra]
 
@@ -451,6 +462,15 @@ class OrbUi:
 
     def open_type_box(self) -> None:
         self._bridge.open_type_box.emit()
+
+    def start_circle(self) -> None:
+        """The talk key went down: you may draw a circle (safe to call from any thread)."""
+        if self.circle is not None:
+            self.circle.start()
+
+    def finish_circle(self) -> bool:
+        """The talk key came up: True if a circle was drawn, and its text is on the way."""
+        return self.circle.finish() if self.circle is not None else False
 
     def show_card(self, card: dict) -> None:
         """Put an answer card on screen (safe to call from any thread)."""

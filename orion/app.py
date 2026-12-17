@@ -56,6 +56,7 @@ ONLY_OWNER_ONLINE = "Sorry, only my owner can let me go online."
 PENDING_SECONDS = 120  # how long "may I go online?" waits for your yes or no
 AREA_SECONDS = 120  # a selected area waits this long for your question
 AREA_MAX_CHARS = 2000
+CIRCLE_WAIT = 3.0  # how long a question waits for the text inside a circle you drew while talking
 AREA_ASK = "Got it, sir. What would you like to know about it?"
 AREA_EMPTY = "I couldn't find any text in that area, sir. For now I can only read text, not pictures."
 
@@ -370,6 +371,8 @@ class OrionApp:
         apps = self.registry.services.get("apps")
         if apps is not None:
             apps.catalog.load_in_background()  # the Start-menu list takes ~3 s to read
+        self._circle_pending = False
+        self._circle_ready = threading.Event()
         self._area: tuple[str, float] | None = None  # text read from a box you dragged on screen, and when
         self.speech_device = "not started"  # set by the voice loop: "GPU (large-v3-turbo)" / "CPU (small)"
         self.routines = self.registry.services.get("routines")
@@ -812,8 +815,27 @@ class OrionApp:
         self.on_note("area captured: ask your question")
         self.say(AREA_ASK)
 
+    def expect_circle(self) -> None:
+        """A circle was drawn while you talked: its text is being read and goes with this question."""
+        self._circle_ready.clear()
+        self._circle_pending = True
+
+    def set_circle(self, text: str) -> None:
+        """Text inside the circle you drew while talking (attached quietly, unlike Ctrl+Alt+P)."""
+        text = text.strip()[:AREA_MAX_CHARS]
+        if text:
+            self._area = (text, time.monotonic())
+            self.tools._untrusted = (self.tools._untrusted + [text.lower()])[-20:]  # it came from the screen
+            self.on_note("circled area read")
+        else:
+            self.on_note("nothing readable in the circle")
+        self._circle_ready.set()
+
     def _with_area(self, text: str) -> str:
         """Attach the selected area's text (once) to the question, marked as data."""
+        if self._circle_pending:
+            self._circle_pending = False
+            self._circle_ready.wait(CIRCLE_WAIT)  # reading the circle runs while you were still being transcribed
         area, self._area = self._area, None
         if area is None or time.monotonic() - area[1] > AREA_SECONDS:
             return text

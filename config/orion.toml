@@ -83,6 +83,8 @@ hide_from_capture = true
 capsule = true
 # Answer cards in the top-right corner: inbox lists, your day, a saved draft. Close with x, Esc or the tray.
 cards = true
+# Hold the talk key and draw a loop round something on screen with the mouse: its text goes with your question.
+circle_while_talking = true
 # The orb follows your mouse pointer instead of sitting in the corner (also in the tray menu).
 cursor_mode = false
 

@@ -297,6 +297,8 @@ def voice_loop(
             interrupt.set()
             speaker.stop()  # you started talking: ORION stops and never hears itself
             hands_free.pause(True)
+            if ui is not None and hasattr(ui, "start_circle"):
+                ui.start_circle()  # you may circle something while you talk
             events.put(("start", time.perf_counter()))
         elif key == keyboard.Key.esc and speaker.speaking:
             interrupt.set()
@@ -308,6 +310,8 @@ def voice_loop(
         if key in talk_keys and held.is_set():
             held.clear()
             hands_free.pause(False)
+            if ui is not None and hasattr(ui, "finish_circle") and ui.finish_circle():
+                app.expect_circle()  # the question waits for the circled text
             events.put(("stop", time.perf_counter()))
 
     def reply(text: str, at: float, speak: bool = True, verified: bool = True) -> None:
@@ -495,6 +499,7 @@ def voice_with_orb(app: OrionApp, cfg: Config) -> None:
     side = UiSide(
         on_typed=lambda text: events.put(("typed", text)),
         on_area=app.set_area,
+        on_circle=app.set_circle,
         on_tray={
             "toggle_quiet": app.toggle_quiet,
             # The tray needs someone at the mouse, so it counts as the owner (like typing).

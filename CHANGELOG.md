@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0 — Circle while talking, pinned cards
+
+- **Circle while you talk:** hold the talk key and draw a loop round something; its text (OCR) goes with your question, marked as untrusted. `[ui] circle_while_talking` (on).
+- **Pinned cards:** the pin next to the x keeps a card through new cards and Esc (up to three). **Double-click** a card to make it wider.
+
 ## 0.21.0 — Phase 10: finishing the feature list
 
 - **Web search** (`web_search`, `read_web_page`): reads DuckDuckGo's results and pages, online only, strangers' words; never this PC or the home network; never past a human check.
