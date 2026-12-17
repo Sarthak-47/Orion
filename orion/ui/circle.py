@@ -15,20 +15,7 @@ from PySide6.QtCore import QPointF, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QCursor, QGuiApplication, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-MIN_SIZE = 24  # a stroke smaller than this (a click, a wobble) is not a circle
-MARGIN = 6  # read a little outside the line, so letters under it are not cut
-
-
-def stroke_box(points: list[tuple[float, float]], min_size: int = MIN_SIZE) -> tuple[int, int, int, int] | None:
-    """The box (left, top, width, height) round a drawn stroke, or None if it's too small to be a circle."""
-    if len(points) < 3:
-        return None
-    xs = [p[0] for p in points]
-    ys = [p[1] for p in points]
-    left, top, right, bottom = min(xs), min(ys), max(xs), max(ys)
-    if right - left < min_size or bottom - top < min_size:
-        return None
-    return int(left) - MARGIN, int(top) - MARGIN, int(right - left) + 2 * MARGIN, int(bottom - top) + 2 * MARGIN
+from orion.drawing import stroke_box
 
 
 class CircleLayer(QWidget):

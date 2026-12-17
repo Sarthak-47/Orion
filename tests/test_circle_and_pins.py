@@ -9,7 +9,8 @@ import time
 import pytest
 
 from orion.cards import make_card
-from orion.ui.circle import MARGIN, stroke_box
+from orion.drawing import CIRCLE_MARGIN as MARGIN
+from orion.drawing import stroke_box
 from tests.test_internet import FakeBrain, make_app  # noqa: F401 (fixture)
 
 
