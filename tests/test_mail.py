@@ -168,6 +168,8 @@ def test_mail_tools_are_read_only_and_marked_as_written_by_strangers():
         elif tool.name in sending:  # Phase 6: off until switched on; only prepares a confirmation card
             assert tool.tier == Tier.OUTWARD and tool.needs_enabling and tool.prepares
             assert tool.rate_limit == (5, 3600)
+        elif tool.name == "answer_invite":  # Phase 10: like sending, and its output is strangers' words
+            assert tool.tier == Tier.OUTWARD and tool.needs_enabling and tool.prepares and tool.stranger_content
         else:
             assert tool.tier == Tier.READ and tool.stranger_content and tool.untrusted_output
 

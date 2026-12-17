@@ -81,6 +81,14 @@ def _no_show(_card: dict) -> None:
     pass
 
 
+_ANSWERS = {
+    "yes": "accepted", "accept": "accepted", "accepted": "accepted", "going": "accepted",
+    "no": "declined", "decline": "declined", "declined": "declined", "not going": "declined",
+    "maybe": "tentative", "tentative": "tentative", "might": "tentative",
+}  # fmt: skip
+_FILLER = {"the", "a", "an", "invite", "invitation", "meeting", "event", "to", "for", "on", "from", "my"}
+
+
 def _reports_problems(method):
     """A mail or calendar problem (not signed in, offline) becomes a plain answer the brain can pass on."""
 
@@ -611,6 +619,53 @@ class CalendarService:
         body = "Google will email each guest the invitation from your calendar."
         return Proposal(title="Send these invitations?", fields=fields, body=body, execute=send,
                         warnings=tuple(warnings))  # fmt: skip
+
+    @_reports_problems
+    def answer_invite(self, event: str, answer: str):
+        """Accept, decline or say maybe to a calendar invitation someone sent the user. Don't look at the calendar
+        first: this finds the invitation itself (in the next 30 days) by words from its title, and puts the reply
+        on a confirmation card; Google tells the organiser only when the user clicks there.
+        `answer`: 'yes', 'no' or 'maybe'."""
+        from orion.safety.confirm import Proposal
+
+        respond = getattr(self.source, "respond", None)
+        if respond is None:
+            return "This calendar can't answer invitations."
+        status = _ANSWERS.get(str(answer).strip().lower())
+        if status is None:
+            return "Answer with yes, no or maybe."
+        now = self._clock()
+        invites = [e for e in self.source.events(now, now + timedelta(days=30)) if e.invited_by]
+        words = [w for w in re.findall(r"[a-z0-9]+", str(event).lower()) if w not in _FILLER]
+        found = [e for e in invites if words and all(w in e.title.lower() for w in words)]
+        if not found:
+            names = "; ".join(e.title for e in invites[:5]) or "none"
+            return f"No invitation matches {event!r}. Invitations in the next 30 days: {names}."
+        if len(found) > 1:
+            return "More than one invitation matches: " + "; ".join(e.title for e in found) + ". Ask which."
+        ev = found[0]
+        span = f"{ev.start:%A} {ev.start.day} {ev.start:%B}, {ev.start:%H:%M}" + (
+            "" if ev.all_day else f"-{ev.end:%H:%M}"
+        )
+        verb = {"accepted": "Accept", "declined": "Decline", "tentative": "Maybe"}[status]
+
+        def send() -> str:
+            respond(ev.id, status)
+            said = {"accepted": "yes", "declined": "no", "tentative": "maybe"}[status]
+            return f"Answered {said} to {ev.title} ({span}); {ev.invited_by} has been told."
+
+        warnings = ()
+        if _LINK.search(ev.title) or _LINK.search(ev.location):
+            warnings = ("This invitation contains a link. Only answer it if you know who sent it.",)
+        fields = (("Invitation", ev.title), ("When", span), ("From", ev.invited_by), ("Your answer", verb))
+        return Proposal(
+            title=f"{verb} this invitation?",
+            fields=fields,
+            body="Google will tell the organiser your answer.",
+            execute=send,
+            action=verb,
+            warnings=warnings,
+        )
 
     def add_tentative_event(self, title: str, day: str, start: str, minutes: int = 60, location: str = "") -> str:
         """Put a TENTATIVE event on the user's own calendar (no guests are invited, no one is emailed).

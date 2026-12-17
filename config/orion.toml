@@ -66,6 +66,7 @@ briefing_hotkey = "ctrl+alt+g"
 # The Desk (your day on one screen) and the memory viewer (edit or forget anything; the diary).
 desk_hotkey = "ctrl+alt+d"
 memory_hotkey = "ctrl+alt+m"
+list_hotkey = "ctrl+alt+l"
 hands_free_hotkey = "ctrl+alt+h"
 # Draw on the screen with the mouse (Esc wipes it).
 pen_hotkey = "ctrl+alt+n"
@@ -104,6 +105,8 @@ read_folders = []
 send_email = false
 # Calendar invitations to other people: prepared on a confirmation card, sent only when you click Send.
 send_invites = false
+# Answering calendar invitations (yes / no / maybe): on a confirmation card; the organiser is told on your click.
+answer_invites = false
 # Seeing pictures, charts and diagrams on screen: a small vision model in ORION's own Ollama, on this PC.
 # "" turns it off. Download it once with: python -m orion --get-vision
 vision_model = "qwen2.5vl:3b"

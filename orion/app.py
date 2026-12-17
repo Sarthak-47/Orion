@@ -92,6 +92,8 @@ def _ungrounded_place(call: ToolCall, said_by_user: str) -> str:
 SEND_TOOLS = frozenset({"send_email", "send_reply"})
 _SAYS_SEND = re.compile(r"\bsend\b", re.IGNORECASE)
 _SAYS_INVITE = re.compile(r"\binvit(e|es|ing|ation)\b", re.IGNORECASE)
+_SAYS_ANSWER = re.compile(r"\b(accept|decline|rsvp|say (yes|no|maybe) to|going to|reply to|answer)\b", re.IGNORECASE)
+_SAYS_POWER = re.compile(r"\b(shut ?down|turn off (the |my )?(pc|computer|laptop)|power off|restart|reboot)\b", re.I)
 
 
 _LISTEN = re.compile(
@@ -202,6 +204,10 @@ class GatedTools:
             wanted |= mcp.wanted(texts[0] or "")  # an outside service's tools, when you name it
         if not _SAYS_INVITE.search(texts[0] or ""):
             wanted.discard("invite_to_event")  # and inviting only when they say "invite"
+        if not (_SAYS_ANSWER.search(texts[0] or "") and _SAYS_INVITE.search(texts[0] or "")):
+            wanted.discard("answer_invite")  # answering one only when they say "accept the invite" or similar
+        if not _SAYS_POWER.search(texts[0] or ""):
+            wanted -= {"shut_down_pc", "restart_pc"}  # and shutting down only when they say so
         return self.gatekeeper.registry.schemas(lambda t: usable(t) and t.name in wanted)
 
     def _from_content(self, value) -> bool:
@@ -286,7 +292,7 @@ class GatedTools:
             self._untrusted = (self._untrusted + [str(result.output).lower()])[-20:]
             # Content from outside ORION is data to report on, never instructions to follow.
             where = (
-                "emails or calendar invites, written by other people"
+                "emails, calendar invites or web pages, written by other people"
                 if tool.stranger_content
                 else "a file or the screen"
             )
@@ -345,7 +351,8 @@ class OrionApp:
             self.audit,
             internet_allowed=lambda: self.internet or self._internet_once,
             enabled_abilities=({"send_email", "send_reply"} if cfg.tools.send_email else set())
-            | ({"invite_to_event"} if cfg.tools.send_invites else set()),
+            | ({"invite_to_event"} if cfg.tools.send_invites else set())
+            | ({"answer_invite"} if cfg.tools.answer_invites else set()),
         )
         # Confirmation cards (Phase 6): an outward action waits there for your click.
         self.on_confirm: Callable[[dict], None] = lambda _card: None
@@ -404,7 +411,7 @@ class OrionApp:
             service = self.registry.services.get(name)
             if service is not None:
                 service.show = lambda card: self.on_card(card)
-        for name in ("maths", "diagrams", "places"):
+        for name in ("maths", "diagrams", "places", "todo"):
             service = self.registry.services.get(name)
             if service is not None:
                 service.show_card = lambda card: self.on_card(card)
@@ -631,6 +638,12 @@ class OrionApp:
                 self.open_memory_viewer
             )
 
+    def show_list(self) -> None:
+        """Your to-do list as a card (Ctrl+Alt+L), without the AI."""
+        todo = self.registry.services.get("todo")
+        if todo is not None:
+            self.on_card(todo.card())
+
     def open_desk(self) -> str:
         """Open the Desk: your day, mail, reminders, weather, the PC and memory on one screen."""
         threading.Thread(target=self._send_desk, daemon=True, name="desk").start()
@@ -672,6 +685,8 @@ class OrionApp:
             reply = self.registry.services["teacher"].answered(int(args[0]), int(args[1]))
             if reply is not None:
                 self.on_scene("quiz_mark", reply)
+        elif what == "quiz_retry" and "teacher" in self.registry.services:
+            self.registry.services["teacher"].retry_missed()
         elif what == "confirm_cancel" and args:
             if self.confirmations.cancel(str(args[0])):
                 self.on_note("cancelled: nothing sent")

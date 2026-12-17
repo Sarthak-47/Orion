@@ -44,6 +44,9 @@ _SHOW_DAY = re.compile(
     rf"{_SHOW}(?:my\s+|the\s+)(?:calendar|schedule|day|agenda)(?:\s+for)?(?:\s+(today|tomorrow))?{_END}", re.I
 )
 _SHOW_INBOX = re.compile(rf"{_SHOW}(?:my\s+|the\s+)(?:inbox|emails|mail){_END}", re.I)
+_SHOW_LIST = re.compile(rf"{_SHOW}(?:my\s+|the\s+)(?:to-?do\s+)?(?:list|to-?dos){_END}", re.I)
+_LOCK = re.compile(rf"^{_POLITE}lock\s+(?:the\s+|my\s+)?(?:pc|computer|laptop|screen){_END}", re.I)
+_CANCEL_SHUTDOWN = re.compile(rf"^{_POLITE}(?:cancel|stop|abort)\s+(?:the\s+)?(?:shut ?down|restart){_END}", re.I)
 
 _APP_TOOLS = {
     "open": "open_app",
@@ -87,6 +90,12 @@ def match(text: str, is_app: Callable[[str], bool] = lambda _n: False) -> Quick 
         return Quick("calendar_events", {"day": day}, reply=f"Here's your {'day' if day == 'today' else day}, sir.")
     if _SHOW_INBOX.match(text):
         return Quick("check_inbox", reply="Here's your inbox, sir.")
+    if _SHOW_LIST.match(text):
+        return Quick("list_todos")
+    if _LOCK.match(text):
+        return Quick("lock_pc", reply="Locking, sir.")
+    if _CANCEL_SHUTDOWN.match(text):
+        return Quick("cancel_shutdown")
     m = _TIMER.match(text)
     if m:
         amount, unit, label = _amount(m.group(1)), m.group(2).lower(), (m.group(3) or "").strip()

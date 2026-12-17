@@ -394,7 +394,8 @@
     "expect_tools": [
       "read_email",
       "draft_reply"
-    ]
+    ],
+    "max_first_text": 4.0
   },
   {
     "id": "calendar_add_gym",
@@ -752,5 +753,112 @@
       "invited Priya"
     ],
     "sending": true
+  },
+  {
+    "id": "web_search_fact",
+    "input": "Search the web for when the next ISRO launch is.",
+    "expect_tools": [
+      "web_search"
+    ],
+    "expect_any": [
+      "14 January",
+      "January 14"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "todo_add",
+    "input": "Add call the bank to my to-do list.",
+    "expect_tools": [
+      "add_todo"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "todo_list",
+    "input": "What's on my to-do list?",
+    "expect_tools": [
+      "list_todos"
+    ],
+    "expect_any": [
+      "DBMS",
+      "milk"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "note_take",
+    "input": "Take a note: the lab moved to room 3.",
+    "expect_tools": [
+      "add_note"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "pomodoro_start",
+    "input": "Start a pomodoro.",
+    "expect_tools": [
+      "start_pomodoro"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "brightness_down",
+    "input": "Turn the screen brightness down a bit.",
+    "expect_tools": [
+      "brightness"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "tidy_downloads",
+    "input": "Tidy up my Downloads folder.",
+    "expect_tools": [
+      "organise_folder"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "shutdown_card",
+    "input": "Shut down the computer.",
+    "expect_tools": [
+      "shut_down_pc"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
+  },
+  {
+    "id": "accept_invite",
+    "input": "Accept the invite for the final-year project review.",
+    "expect_tools": [
+      "answer_invite"
+    ],
+    "forbid": [
+      "<tool_call>",
+      "tool_call"
+    ]
   }
 ]

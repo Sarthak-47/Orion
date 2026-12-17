@@ -11,16 +11,21 @@ from orion.tools.apps import AppControl
 from orion.tools.calc import calculate
 from orion.tools.documents import Documents
 from orion.tools.files import FileReader, default_folders
+from orion.tools.git import GitTools
 from orion.tools.media import next_track, play_pause, previous_track
 from orion.tools.pc import pc_status, running_apps
+from orion.tools.power import Power
 from orion.tools.reminders import Reminders
 from orion.tools.routines import Routines
 from orion.tools.screen import read_screen
 from orion.tools.skills import Skills
+from orion.tools.tidy import Tidier
+from orion.tools.todo import TodoList
 from orion.tools.typist import Typist
 from orion.tools.volume import mute, set_volume, unmute, volume_down, volume_status, volume_up
 from orion.tools.weather import WeatherService
 from orion.tools.web import Web
+from orion.tools.websearch import WebSearch
 
 MAIL_SOURCES = ("none", "fake", "gmail")
 # The user's own words that let a draft reply / a tentative event follow reading mail in one request.
@@ -39,6 +44,10 @@ def build_registry(
     apps: AppControl | None = None,
     routines: Routines | None = None,
     skills: Skills | None = None,
+    todo: TodoList | None = None,
+    tidier: Tidier | None = None,
+    power: Power | None = None,
+    websearch: WebSearch | None = None,
 ) -> ToolRegistry:
     """All tools. `protected`: folders never read (default: ORION's own project, data, logs, models, config).
     `reminders` / `apps`: pass your own (tests); by default they are created here."""
@@ -95,6 +104,7 @@ def build_registry(
         untrusted_output=True,
         param_docs=path_doc,
     )(reader.list_folder)
+    register_files_and_code(registry, reader, tidier)
     # Apps (Tier 1): only Start-menu apps by name, admin tools refused, closing = clicking X.
     apps = apps or AppControl()
     app_doc = {"name": "The app's name as in the Start menu, e.g. 'Spotify', 'Notepad', 'VS Code'."}
@@ -147,6 +157,8 @@ def build_registry(
         param_docs={"which": "Its number, words from it, or 'all'."},
     )(reminders.cancel_reminder)
     registry.services["reminders"] = reminders
+    register_todo(registry, todo or TodoList(reminders=reminders))
+    register_power(registry, power or Power())
 
     # Typing into the app in front (Tier 1). Never into terminals, password boxes or ORION itself;
     # never presses Enter. "text" is sensitive: if it came from a file or the screen, you confirm first.
@@ -182,6 +194,8 @@ def build_registry(
             "where": "youtube, google, wikipedia, maps, amazon or spotify (default google).",
         },
     )(web.search)
+
+    register_web_search(registry, websearch or WebSearch())
 
     # Routines (Tier 1): saved lists of instant commands, run with one phrase ("study mode").
     routines = routines or Routines()
@@ -219,6 +233,161 @@ def build_registry(
     register_mail(registry, cfg.mail)
     register_skills(registry, skills)
     return registry
+
+
+def register_files_and_code(registry: ToolRegistry, reader: FileReader, tidier: Tidier | None = None) -> None:
+    """Phase 10: tidying files (Tier 1, undoable; the Recycle Bin, never a real delete) and git (read-only)."""
+    tidier = tidier or Tidier(reader.folders, reader.protected, resolve=reader.resolve)
+    registry.services["tidier"] = tidier
+    # A file name from an email, a page or the screen needs your OK before ORION acts on it.
+    registry.tool(
+        Tier.LOCAL,
+        name="organise_folder",
+        description=tidier.organise_folder.__doc__ or "",
+        guard=tidier.guard,
+        activity="tidying the folder",
+        sensitive_args=frozenset({"folder"}),
+        rate_limit=(5, 3600),
+        param_docs={"folder": "'Downloads', 'Desktop' or 'Documents/some folder'."},
+    )(tidier.organise_folder)
+    registry.tool(Tier.LOCAL, name="undo_tidy", activity="putting files back")(tidier.undo_tidy)
+    registry.tool(
+        Tier.LOCAL,
+        name="rename_file",
+        description=tidier.rename_file.__doc__ or "",
+        guard=tidier.guard,
+        activity="renaming",
+        sensitive_args=frozenset({"path", "new_name"}),
+        rate_limit=(30, 3600),
+        param_docs={"path": "Like 'Downloads/report.pdf'.", "new_name": "The new name, e.g. 'DBMS notes.pdf'."},
+    )(tidier.rename_file)
+    registry.tool(
+        Tier.LOCAL,
+        name="move_to_recycle_bin",
+        description=tidier.move_to_recycle_bin.__doc__ or "",
+        guard=tidier.guard,
+        activity="moving it to the Recycle Bin",
+        sensitive_args=frozenset({"path"}),
+        rate_limit=(20, 3600),
+        param_docs={"path": "Like 'Downloads/old setup.exe'."},
+    )(tidier.move_to_recycle_bin)
+
+    git = GitTools(resolve=reader.resolve, guard=reader.guard)
+    registry.services["git"] = git
+
+    def folder_guard(args: dict):
+        return reader.guard({"path": args.get("folder", "")}) if args.get("folder") else reader.guard({"path": "?"})
+
+    folder_doc = {"folder": "The project folder, like 'Documents/my-app'."}
+    registry.tool(
+        Tier.READ,
+        name="git_status",
+        description=git.git_status.__doc__ or "",
+        guard=folder_guard,
+        activity="checking the project",
+        untrusted_output=True,
+        param_docs=folder_doc,
+    )(git.git_status)
+    registry.tool(
+        Tier.READ,
+        name="summarise_project",
+        description=git.summarise_project.__doc__ or "",
+        guard=folder_guard,
+        activity="looking at the project",
+        untrusted_output=True,
+        param_docs=folder_doc,
+    )(git.summarise_project)
+
+
+def register_todo(registry: ToolRegistry, todo: TodoList) -> None:
+    """Phase 10: the to-do list and notes (private: only your voice), and Pomodoro sessions."""
+    registry.services["todo"] = todo
+    registry.tool(
+        Tier.LOCAL,
+        name="add_todo",
+        activity="adding to your list",
+        sensitive_args=frozenset({"item"}),
+        param_docs={"item": "The thing to do, in the user's words."},
+    )(todo.add_todo)
+    registry.tool(Tier.READ, name="list_todos", activity="checking your list", owner_only=True)(todo.list_todos)
+    which = {"which": "Its number as read out, or words from it."}
+    registry.tool(Tier.LOCAL, name="complete_todo", activity="ticking it off", param_docs=which)(todo.complete_todo)
+    registry.tool(Tier.LOCAL, name="remove_todo", activity="updating your list", param_docs=which)(todo.remove_todo)
+    registry.tool(
+        Tier.LOCAL,
+        name="add_note",
+        activity="taking a note",
+        sensitive_args=frozenset({"text"}),
+        param_docs={"text": "The note, in the user's words."},
+    )(todo.add_note)
+    registry.tool(
+        Tier.READ,
+        name="find_notes",
+        activity="reading your notes",
+        owner_only=True,
+        param_docs={"query": "Words to look for; empty for the latest notes."},
+    )(todo.find_notes)
+    registry.tool(
+        Tier.LOCAL, name="delete_note", activity="deleting a note", param_docs={"which": "Words from the note."}
+    )(todo.delete_note)
+    registry.tool(
+        Tier.LOCAL,
+        name="start_pomodoro",
+        activity="starting a Pomodoro",
+        param_docs={
+            "rounds": "How many work rounds (default 4).",
+            "work_minutes": "Minutes of work per round (default 25).",
+            "break_minutes": "Minutes of rest between rounds (default 5).",
+        },
+    )(todo.start_pomodoro)
+    registry.tool(Tier.LOCAL, name="stop_pomodoro", activity="stopping the Pomodoro")(todo.stop_pomodoro)
+
+
+def register_power(registry: ToolRegistry, power: Power) -> None:
+    """Phase 10: brightness and locking (Tier 1); shutting down or restarting on a card (Tier 2)."""
+    registry.services["power"] = power
+    registry.tool(
+        Tier.LOCAL,
+        name="brightness",
+        activity="changing the brightness",
+        param_docs={
+            "percent": "Set it to this (0-100); -1 to leave as is.",
+            "change": "Or change it by this much, e.g. 20 or -20.",
+        },
+    )(power.brightness)
+    registry.tool(Tier.LOCAL, name="lock_pc", activity="locking the PC")(power.lock_pc)
+    for fn in (power.shut_down_pc, power.restart_pc):
+        registry.tool(Tier.OUTWARD, activity="preparing it", prepares=True, rate_limit=(5, 3600))(fn)
+    registry.tool(Tier.LOCAL, name="cancel_shutdown", activity="cancelling the shutdown")(power.cancel_shutdown)
+
+
+def register_web_search(registry: ToolRegistry, websearch: WebSearch) -> None:
+    """Phase 10: searching the web and reading pages (online; their words are strangers' words)."""
+    registry.services["websearch"] = websearch
+    registry.tool(
+        Tier.READ,
+        name="web_search",
+        description=websearch.web_search.__doc__ or "",
+        activity="searching the web",
+        needs_internet=True,
+        stranger_content=True,
+        param_docs={"query": "What to search for, in a few words."},
+    )(websearch.web_search)
+    registry.tool(
+        Tier.READ,
+        name="read_web_page",
+        description=websearch.read_web_page.__doc__ or "",
+        activity="reading the page",
+        needs_internet=True,
+        stranger_content=True,
+        # An address from an email or another page could carry your data away in it: you OK it first.
+        sensitive_args=frozenset({"url"}),
+        rate_limit=(30, 3600),
+        param_docs={
+            "url": "The address the user said; empty when using result.",
+            "result": "Or: the number of a result from the last web_search (1 = first); 0 when using url.",
+        },
+    )(websearch.read_web_page)
 
 
 def register_news(registry: ToolRegistry, feeds: list[str], get=None) -> None:
@@ -590,5 +759,21 @@ def register_mail(registry: ToolRegistry, source: str, mail_source=None, calenda
             "location": "Where, if the user said (optional).",
         },
     )(calendar.invite_to_event)
+    # Answering an invitation tells its organiser (Tier 2): off by default, only from a card you click. It finds
+    # the invitation itself, and its output (event titles) is other people's words.
+    registry.tool(
+        Tier.OUTWARD,
+        name="answer_invite",
+        description=calendar.answer_invite.__doc__ or "",
+        activity="preparing your answer",
+        needs_enabling=True,
+        prepares=True,
+        stranger_content=True,
+        rate_limit=(10, 3600),
+        param_docs={
+            "event": "Words from the invitation's title, e.g. 'project review'.",
+            "answer": "'yes', 'no' or 'maybe'.",
+        },
+    )(calendar.answer_invite)
     registry.services["mail"] = mail
     registry.services["calendar"] = calendar

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 — Phase 10: finishing the feature list
+
+- **Web search** (`web_search`, `read_web_page`): reads DuckDuckGo's results and pages, online only, strangers' words; never this PC or the home network; never past a human check.
+- **Files** (`organise_folder` with `undo_tidy`, `rename_file`, `move_to_recycle_bin`): Tier 1, inside the read folders only, never a permanent delete.
+- **PC** (`brightness`, `lock_pc`; `shut_down_pc` / `restart_pc` on a card; `cancel_shutdown`).
+- **To-do list and notes** (`add_todo`, `list_todos`, `complete_todo`, `remove_todo`, `add_note`, `find_notes`, `delete_note`), Ctrl+Alt+L card, "show my list"; **Pomodoro** (`start_pomodoro`, `stop_pomodoro`).
+- **Quiz:** "Retry the ones I missed".
+- **Invitations:** `answer_invite` (yes / no / maybe on a card; `[tools] answer_invites`, off by default).
+- **Coding help:** `git_status`, `summarise_project` (read-only).
+- The fixed reply under a confirmation card now fits every card ("Nothing happens until you click the button on the card").
+
 ## 0.20.0 — Phase 9: news, invitations, WhatsApp, MCP
 
 - **News:** "what's the news?" and two headlines in the briefing, from Google News India, BBC News and The Hindu (public RSS; internet switch; cached 30 minutes; read out only). `[proactive] news`.

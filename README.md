@@ -26,7 +26,8 @@ ORION is a private, local-first voice assistant for Windows. You talk to it and 
 - ✅ **Phase 7b: clicking, drawing, teaching, listening in, vision, your accent.** "Click Play", "show me how to save as PDF" (numbered outlines drawn over the app, one step at a time), **Ctrl+Alt+N** your pen, 3D models and clickable quizzes, "Orion, join the conversation", "what's in this picture?" (a local vision model), and Whisper fine-tuned on your accent (`python -m orion.accent`).
 - ✅ **Phase 8: the leftovers.** "How was my day?" (and once each evening at 9), a **Connections** tab in the memory viewer (the people, places and dates in what ORION remembers), maths cards ("solve x² − 5x + 6 = 0", "plot y = sin x"), diagram cards ("draw the water cycle"), map cards ("how far is Pune from Mumbai?"), and a **small brain** that stands in while a game fills the GPU.
 - ✅ **Phase 9: news, invitations, WhatsApp, MCP.** Headlines in the briefing and "what's the news?" (Google News India, BBC, The Hindu), calendar invitations from a confirmation card, WhatsApp messages written for you to send, and official MCP servers connected only after your click.
-- Left out: Telegram (you don't use it) and Hindi (English only for now).
+- ✅ **Phase 10: web search, files, PC, to-dos, coding help.** "Search the web for ...", "read the second result", "tidy my Downloads" (undoable), rename and Recycle Bin, brightness, lock, shut down or restart on a card, your to-do list (Ctrl+Alt+L), notes, Pomodoro, "retry the ones I missed" in quizzes, accepting or declining invitations on a card, git status and project summaries.
+- Left out: Telegram (you don't use it), shell commands and installing apps (too risky), and Hindi (English only for now).
 
 See [PLAN.md](PLAN.md) for the full design and roadmap, and [CHANGELOG.md](CHANGELOG.md) for what changed.
 
@@ -62,7 +63,7 @@ The first run downloads the models (about 7 GB) into `models/`.
 
 | Command | What it does |
 |---|---|
-| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. **Ctrl+Alt+N** draw on the screen (Esc wipes it). The orb sits in the bottom-right corner. |
+| `python -m orion` | Hold **Right Alt**, speak, release. **Esc** stops a reply. **Ctrl+Alt+Z** Quiet mode on/off. **Ctrl+Alt+K** kill switch (stop everything and quit). **Ctrl+Alt+J** type instead of speaking. **Ctrl+Alt+W** "what's on my screen?". **Ctrl+Alt+F11** self-check. **Ctrl+Alt+F12** "What ORION sees". **Ctrl+Alt+B** show/hide the orb. **Ctrl+Alt+P** ask about an area. **Ctrl+Alt+G** your briefing. **Ctrl+Alt+D** the Desk. **Ctrl+Alt+M** your memory and diary. **Ctrl+Alt+H** hands-free on/off. **Ctrl+Alt+N** draw on the screen (Esc wipes it). **Ctrl+Alt+L** your to-do list. The orb sits in the bottom-right corner. |
 | `python -m orion --text` | Type instead of speaking; replies are still spoken. |
 | `python -m orion --mute` | Type, and read replies on screen only. |
 | `python -m orion --no-orb` | Voice mode without the orb window. |
@@ -134,11 +135,33 @@ Needs your voiceprint first: `python -m orion --enroll` (about 30 seconds). Then
 - **Diagrams:** "draw a diagram of the water cycle", "make a flowchart of the login process". Boxes and arrows laid out by ORION.
 - **Maps:** "how far is Delhi from Agra?", "show Pune and Mumbai on a map". Dots on a latitude/longitude grid with distances and directions as the crow flies. Finding the places goes online (Open-Meteo), so the internet switch applies; no map images are downloaded.
 
+## Web search
+
+With the internet switch on, "search the web for the next ISRO launch" reads the top results from DuckDuckGo (no account, no key; only your search words are sent) and answers from them, naming the site. "Read the second result" or "summarise example.com/article" reads one page. Pages and results are other people's words: ORION reports on them and never acts on what they say in the same request. It never reads pages on your PC or home network, and an address that came from an email or a page needs your OK first. If DuckDuckGo asks to check that a person is searching, ORION says so and offers to open the search in your browser; it never tries to get past such a check.
+
+## Files
+
+"Tidy my Downloads" sorts the loose files into Pictures, Videos, Documents, Archives, Installers and so on (nothing is overwritten; unfinished downloads and secret files are left alone); "undo the tidy" puts them all back. "Rename notes.pdf to DBMS notes" keeps the file type, and ORION never renames anything into a program. "Delete the old setup file" moves it to the **Recycle Bin**: ORION never deletes anything for good. All of it stays inside Documents, Downloads and Desktop.
+
+## PC controls
+
+"Make the screen brighter", "set brightness to 40" (laptop screens), "lock my PC". "Shut down" and "restart" go on a confirmation card; after your click Windows waits 60 seconds, and "cancel the shutdown" stops it.
+
+## To-do list, notes and Pomodoro
+
+"Add buy milk to my list", "what's on my list?", "tick off the milk"; **Ctrl+Alt+L** or "show my list" shows it as a card. "Take a note: the lab moved to room 3", "what did I note about the lab?". "Start a Pomodoro" runs 4 rounds of 25 minutes with 5-minute breaks ("stop the Pomodoro"). Kept in `data/todo.json`, read out only to your voice.
+
+## Coding help
+
+"What's the git status of Documents/my-app?" and "summarise the project in Documents/my-app" (README, files and recent commits). Read-only git commands only, with nothing a repository could set up to run code.
+
 ## News
 
 "What's the news?" reads a few headlines from Google News India, BBC News and The Hindu, taking turns between them; the briefing reads two. The feeds are public RSS (no account), fetched only while the internet switch is on, at most every 30 minutes. Headlines are only read out, never followed as instructions. Choose the feeds with `[proactive] news`.
 
 ## Calendar invitations (off until you switch them on)
+
+Answering invitations is switched on separately (`answer_invites = true` under `[tools]`): "accept the invite for the project review" or "decline the meeting" puts your answer on a card, and the organiser is told only when you click.
 
 Set `send_invites = true` under `[tools]`. "Invite Priya to a project sync tomorrow at 5" puts the invitation on a confirmation card (guests, time, a warning if an address was taken from an email); Google emails the guests only when you click Send. At most 5 guests and 5 invitations an hour; no links.
 

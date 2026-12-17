@@ -124,9 +124,10 @@ class ModelWindow(QWidget):
 
 
 class QuizWindow(QWidget):
-    def __init__(self, on_answer: Callable[[int, int], None]) -> None:
+    def __init__(self, on_answer: Callable[[int, int], None], on_retry: Callable[[], None] = lambda: None) -> None:
         super().__init__(None)
         _window(self, "ORION: quiz")
+        self.on_retry = on_retry
         self.setFixedWidth(460)
         self.on_answer = on_answer
         self.quiz: dict | None = None
@@ -148,6 +149,11 @@ class QuizWindow(QWidget):
         box.addLayout(self.options_box)
         row = QHBoxLayout()
         row.addStretch(1)
+        self.retry = QPushButton("Retry the ones I missed")
+        self.retry.setAutoDefault(False)
+        self.retry.clicked.connect(self._retry)
+        self.retry.hide()
+        row.addWidget(self.retry)
         self.next = QPushButton("Next question")
         self.next.setAutoDefault(False)
         self.next.clicked.connect(self._next)
@@ -181,6 +187,7 @@ class QuizWindow(QWidget):
             self.options_box.addWidget(b)
             self.buttons.append(b)
         self.next.hide()
+        self.retry.hide()
         self.adjustSize()
 
     def _chosen(self, option: int) -> None:
@@ -206,6 +213,10 @@ class QuizWindow(QWidget):
         done = bool(result.get("done"))
         self.next.setText("Close" if done else "Next question")
         self.next.show()
+        missed = int(result.get("missed", 0) or 0)
+        if done and missed:
+            self.retry.setText("Retry the one I missed" if missed == 1 else f"Retry the {missed} I missed")
+            self.retry.show()
 
     def _next(self) -> None:
         if self.quiz is None or self.index + 1 >= len(self.quiz["questions"]):
@@ -213,6 +224,10 @@ class QuizWindow(QWidget):
             return
         self.index += 1
         self._question()
+
+    def _retry(self) -> None:
+        self.retry.hide()
+        self.on_retry()
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:

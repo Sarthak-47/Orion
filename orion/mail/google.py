@@ -227,6 +227,27 @@ class GoogleAuth:
             raise GoogleUnavailable(f"Google answered {r.status_code} to sending.")
         return r.json()
 
+    def patch_event(self, event_id: str, body: dict) -> dict:
+        """Change your reply to an invitation: only from inside a confirmation card you clicked."""
+        from orion.safety.confirm import inside_clicked_card
+
+        if not inside_clicked_card():
+            raise GoogleUnavailable("ORION answers invitations only from a confirmation card you click.")
+        if not re.fullmatch(r"[A-Za-z0-9_]{5,1024}", event_id) or set(body) != {"attendees"}:
+            raise GoogleUnavailable("ORION doesn't write that.")
+        headers = {"Authorization": f"Bearer {self.access_token()}"}
+        try:
+            r = self.http.patch(f"{CALENDAR}/{event_id}", json=body, params={"sendUpdates": "all"}, headers=headers)
+        except httpx.HTTPError as exc:
+            raise GoogleUnavailable(f"Couldn't reach Google: {exc}") from exc
+        if r.status_code == 403:
+            raise GoogleUnavailable(
+                "Google said no (403) to answering the invitation. Sign in again and tick every box."
+            )
+        if r.status_code != 200:
+            raise GoogleUnavailable(f"Google answered {r.status_code} to answering the invitation.")
+        return r.json()
+
     def get(self, url: str, params: dict | list | None = None) -> dict:
         try:
             r = self.http.get(url, params=params, headers={"Authorization": f"Bearer {self.access_token()}"})
@@ -542,6 +563,19 @@ class GoogleCalendarSource:
             body["location"] = location
         made = self.auth.post(CALENDAR, body, params={"sendUpdates": "all"})
         return Event(made.get("id", ""), title, start, end, location=location, attendees=tuple(guests))
+
+    def respond(self, event_id: str, answer: str) -> None:
+        """Your reply to an invitation (accepted / declined / tentative); Google tells the organiser. Only ever run
+        from a confirmation card you clicked."""
+        self.auth.need_scope(CALENDAR_OWN_EVENTS, "answer invitations")
+        event = self.auth.get(f"{CALENDAR}/{event_id}")
+        attendees = event.get("attendees", [])
+        mine = [a for a in attendees if a.get("self")]
+        if not mine:
+            raise GoogleUnavailable("You aren't a guest on that event, so there's nothing to answer.")
+        for attendee in mine:
+            attendee["responseStatus"] = answer
+        self.auth.patch_event(event_id, {"attendees": attendees})
 
     def add_event(self, title: str, start: datetime, end: datetime, location: str = "") -> Event:
         """A tentative event on your own (primary) calendar. No guests, so no one is ever emailed."""

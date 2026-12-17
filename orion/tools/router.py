@@ -240,6 +240,47 @@ _HINTS: list[tuple[re.Pattern[str], str]] = [
         "To invite people to an event call invite_to_event: it goes on a card the user must click.",
     ),
     (
+        re.compile(
+            r"\b(search (the )?(web|internet|online)|look (it |this |that )?up|google (it|this|that)"
+            r"|latest|right now|this (week|month|year)|today'?s (price|score)|who won|price of)\b",
+            re.IGNORECASE,
+        ),
+        "For facts that change or that you don't know, call web_search and answer from the results, naming the "
+        "site. Never answer such facts from memory.",
+    ),
+    (
+        re.compile(r"\b(read|open|summari[sz]e)\b.*\b(article|page|link|result|website|site)\b", re.IGNORECASE),
+        "To read a web page call read_web_page (a result number from the last search, or the address the user said).",
+    ),
+    (
+        re.compile(r"\b(tidy|organi[sz]e|clean up|sort)\b.*\b(downloads|desktop|documents|folder|files)\b", re.I),
+        "To tidy a folder call organise_folder (it can be undone with undo_tidy).",
+    ),
+    (
+        re.compile(r"\b(delete|remove|bin|trash)\b.*\b(file|folder|setup|pdf|zip|exe|photo|video)\b", re.I),
+        "To delete a file call move_to_recycle_bin (it can be restored); ORION never deletes for good.",
+    ),
+    (
+        re.compile(r"\b(bright(ness|er)?|dim(mer)?|darker)\b", re.IGNORECASE),
+        "For the screen brightness call the brightness tool.",
+    ),
+    (
+        re.compile(r"\b(to-?do|my list|on (my|the) list|tick (it )?off|cross (it )?off)\b", re.IGNORECASE),
+        "For the to-do list use add_todo, list_todos, complete_todo or remove_todo.",
+    ),
+    (
+        re.compile(r"\b(take a note|make a note|note (that|down)|my notes|what did i note)\b", re.IGNORECASE),
+        "For notes use add_note or find_notes.",
+    ),
+    (
+        re.compile(r"\b(pomodoro|focus session|help me focus)\b", re.IGNORECASE),
+        "For a focus session call start_pomodoro (stop_pomodoro to end it).",
+    ),
+    (
+        re.compile(r"\b(git|repo|repository|uncommitted|commits?)\b", re.IGNORECASE),
+        "For a project's git state call git_status; to explain a project call summarise_project.",
+    ),
+    (
         re.compile(r"\b(news|headlines?|what'?s happening (in|around) the world|current events)\b", re.IGNORECASE),
         "For the news call the news tool and read out a few headlines; never make up news.",
     ),
@@ -281,7 +322,9 @@ _TOOL_NAMES = re.compile(
     r"|check_inbox|urgent_emails|search_mail|read_email|calendar_events|free_time"
     r"|draft_reply|draft_email|send_email|send_reply|add_tentative_event|remember|forget|memories|recall|export_everything"
     r"|look_at_screen|click_on|show_me|point_at|next_step|clear_drawing|show_3d_model|start_quiz|recent_conversation"
-    r"|do_maths|show_diagram|show_map|news|write_whatsapp|invite_to_event)\b"
+    r"|do_maths|show_diagram|show_map|news|write_whatsapp|invite_to_event"
+    r"|web_search|read_web_page|organise_folder|undo_tidy|move_to_recycle_bin|brightness|add_todo|list_todos"
+    r"|complete_todo|remove_todo|add_note|find_notes|start_pomodoro|stop_pomodoro|git_status|summarise_project)\b"
 )
 
 
@@ -324,6 +367,12 @@ FACT_TOOLS = frozenset(
         "do_maths",
         "show_map",
         "news",
+        "web_search",
+        "read_web_page",
+        "list_todos",
+        "find_notes",
+        "git_status",
+        "summarise_project",
     }
 )
 

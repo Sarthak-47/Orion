@@ -357,6 +357,7 @@ class Teacher:
     def __init__(self, show: Callable[[str, dict], None] | None = None) -> None:
         self.show = show or (lambda _kind, _data: None)
         self.quiz: Quiz | None = None
+        self.missed: Quiz | None = None  # the questions you got wrong in the last quiz, for a retry
         self.on_finished: Callable[[str], None] = lambda _text: None
 
     def show_3d_model(self, name: str) -> str:
@@ -390,6 +391,9 @@ class Teacher:
         right, answer = result
         reply = {"question": question, "right": right, "answer": answer, "score": quiz.score, "done": quiz.done}
         if quiz.done:
+            wrong = [q for i, q in enumerate(quiz.questions) if quiz.answers.get(i) != q.answer]
+            self.missed = Quiz(quiz.topic, wrong) if wrong else None
+            reply["missed"] = len(wrong)
             total = len(quiz.questions)
             self.on_finished(
                 f"You got {quiz.score} out of {total}"
@@ -397,3 +401,17 @@ class Teacher:
             )
             self.quiz = None
         return reply
+
+    def retry_missed(self) -> bool:
+        """Only the questions you got wrong, reshuffled, as a new quiz on screen. False if there are none."""
+        if self.missed is None:
+            return False
+        questions = []
+        for q in self.missed.questions:
+            options = list(q.options)
+            right = options[q.answer]
+            random.shuffle(options)
+            questions.append(Question(q.text, options, options.index(right)))
+        self.quiz, self.missed = Quiz(self.missed.topic, questions), None
+        self.show("quiz", self.quiz.card())
+        return True

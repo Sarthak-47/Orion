@@ -65,6 +65,7 @@ class InputConfig:
     memory_hotkey: str = "ctrl+alt+m"  # the memory viewer and diary
     hands_free_hotkey: str = "ctrl+alt+h"  # hands-free on/off: say "Orion" instead of holding the talk key
     pen_hotkey: str = "ctrl+alt+n"  # draw on the screen with the mouse; Esc wipes it
+    list_hotkey: str = "ctrl+alt+l"  # your to-do list as a card
 
 
 @dataclass
@@ -148,6 +149,9 @@ class ToolsConfig:
     # Calendar invitations (Phase 9). Off: ORION only adds tentative events with no guests. On: it can prepare
     # an invitation, which goes out only when you click Send on its confirmation card.
     send_invites: bool = False
+    # Answering calendar invitations (Phase 10): yes / no / maybe, on a confirmation card; Google tells the
+    # organiser only when you click there.
+    answer_invites: bool = False
     # Seeing pictures, charts and diagrams on screen (Phase 7b): a small vision model in ORION's own Ollama.
     # "" turns it off. Download it with: python -m orion --get-vision
     vision_model: str = "qwen2.5vl:3b"

@@ -275,6 +275,7 @@ def voice_loop(
     hotkeys[screen_key] = lambda: events.put(("typed", SCREEN_QUESTION))
     hotkeys[parse_hotkey(cfg.input.briefing_hotkey)] = lambda: events.put(("typed", "brief me"))
     hotkeys[parse_hotkey(cfg.input.desk_hotkey)] = app.open_desk
+    hotkeys[parse_hotkey(cfg.input.list_hotkey)] = app.show_list
     hotkeys[parse_hotkey(cfg.input.memory_hotkey)] = lambda: threading.Thread(
         target=app.open_memory_viewer, daemon=True
     ).start()

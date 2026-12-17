@@ -50,7 +50,7 @@ class CardShown(Exception):  # noqa: N818 (an event, not an error)
     (so it can never say "sent" about something that is only waiting for your click)."""
 
 
-CARD_REPLY = "It's on screen for you to check, sir. Nothing goes out until you click Send."
+CARD_REPLY = "It's on screen for you to check, sir. Nothing happens until you click the button on the card."
 
 
 @dataclass(frozen=True)

@@ -88,6 +88,7 @@ class FakeCalendar:
 
     def __init__(self, path: Path = FAKE_DATA, clock: Callable[[], datetime] = _now) -> None:
         self._raw = _load(path)["events"]
+        self.responses: dict[str, str] = {}  # replies to invites (event id -> accepted / declined / tentative)
         self._clock = clock
         self.added: list[Event] = []
 
@@ -105,6 +106,9 @@ class FakeCalendar:
         )  # fmt: skip
         self.added.append(event)
         return event
+
+    def respond(self, event_id: str, answer: str) -> None:
+        self.responses[event_id] = answer
 
     def events(self, start: datetime, end: datetime) -> list[Event]:
         today = self._clock().date()
@@ -125,6 +129,7 @@ class FakeCalendar:
                         location=e.get("location", ""),
                         all_day=bool(e.get("all_day")),
                         attendees=tuple(e.get("attendees", ())),
+                        invited_by=e.get("invited_by", ""),
                     )
                 )
         out.extend(ev for ev in self.added if ev.start < end and ev.end > start)

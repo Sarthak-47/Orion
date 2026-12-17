@@ -395,7 +395,9 @@ class OrbUi:
 
         self.overlay = Overlay(on_next=lambda: on_ui("draw_next"), on_done=lambda: on_ui("draw_done"))
         self.model_window = ModelWindow()
-        self.quiz_window = QuizWindow(on_answer=lambda q, o: on_ui("quiz_answer", q, o))
+        self.quiz_window = QuizWindow(
+            on_answer=lambda q, o: on_ui("quiz_answer", q, o), on_retry=lambda: on_ui("quiz_retry")
+        )
         self._bridge.show_scene.connect(self._scene)
         self._bridge.toggle_pen.connect(self.overlay.toggle_pen)
         self.error: BaseException | None = None

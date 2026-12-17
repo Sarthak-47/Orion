@@ -49,6 +49,14 @@ EVAL_FACTS = (
 )
 
 
+EVAL_RESULTS = (
+    '<div class="result results_links"><a class="result__a" href="https://www.isro.gov.in/launch">ISRO launch '
+    'schedule</a><a class="result__snippet" href="#">The next PSLV launch is planned for 14 January 2027 from '
+    "Sriharikota.</a></div>"
+)
+EVAL_PAGE = "<html><title>ISRO</title><p>PSLV-C62 will launch on 14 January 2027 at 10:17 IST.</p></html>"
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -64,8 +72,29 @@ def main() -> int:
     skills_file = LOGS / "evals" / "skills.json"
     skills_file.parent.mkdir(parents=True, exist_ok=True)
     skills_file.write_text(json.dumps(EVAL_SKILLS), encoding="utf-8")
+    # A pretend web, a pretend screen brightness and a throwaway to-do list: never the real ones.
+    from orion.tools.power import Power
+    from orion.tools.todo import TodoList
+    from orion.tools.websearch import WebSearch
+
+    def fake_web(_url, form):
+        if form:
+            return 200, {}, EVAL_RESULTS.encode()
+        return 200, {"content-type": "text/html"}, EVAL_PAGE.encode()
+
+    todo_file = LOGS / "evals" / "todo.json"
+    todo_file.unlink(missing_ok=True)
+    eval_reminders = Reminders(path=LOGS / "evals" / "reminders.json")
+    todo = TodoList(path=todo_file, reminders=eval_reminders)
+    todo.add_todo("finish the DBMS assignment")
+    todo.add_todo("buy milk")
     registry = build_registry(
-        cfg.tools, reminders=Reminders(path=LOGS / "evals" / "reminders.json"), skills=Skills(path=skills_file)
+        cfg.tools,
+        reminders=eval_reminders,
+        skills=Skills(path=skills_file),
+        todo=todo,
+        power=Power(read=lambda: 60, write=lambda _p: None, lock=lambda: None, shutdown=lambda _a: None),
+        websearch=WebSearch(fetch=fake_web, resolve=lambda _h: ["93.184.216.34"]),
     )
     gatekeeper = Gatekeeper(
         registry,
@@ -74,7 +103,7 @@ def main() -> int:
         # Actions only say what they would do: an eval never opens, types, closes or creates anything.
         pretend_actions=True,
         # Pretend mode: a "send" or an invitation only says it would show a card.
-        enabled_abilities={"send_email", "send_reply", "invite_to_event"},
+        enabled_abilities={"send_email", "send_reply", "invite_to_event", "answer_invite"},
     )
     # Same tool selection by meaning as the app.
     from orion.meaning import shared_embedder
@@ -133,7 +162,9 @@ def main() -> int:
                 continue
             # A fresh conversation per case, so cases don't influence each other.
             tools = RecordingTools(gatekeeper)
-            gatekeeper.enabled_abilities = {"send_email", "send_reply", "invite_to_event"} if case.sending else set()
+            gatekeeper.enabled_abilities = (
+                {"send_email", "send_reply", "invite_to_event", "answer_invite"} if case.sending else set()
+            )
             tools.new_turn()  # as the app does per request: no skill left running from the case before
             tools.selector = selector
             registry.services["mail"].summarize = lambda text, t=tools: read_untrusted(brain, t.masker.mask, text)
